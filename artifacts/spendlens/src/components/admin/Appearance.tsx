@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { getThemePref, resolveTheme, setThemePref, THEMES, type ThemeDef, type ThemePref } from '../../themeStore'
-import { T } from '../../theme'
+import { F, T } from '../../theme'
 import { AdminHeader, Card } from '../ui'
 
 // Each preview is painted from the theme's own palette (not the live variables), so it shows what you would get.
@@ -48,8 +48,8 @@ export default function Appearance() {
                   </div>
                 )}
                 <div style={{ padding: '10px 14px' }}>
-                  <div style={{ fontWeight: 600, fontSize: 14 }}>{on ? '● ' : '○ '}{o.title}{o.id === 'auto' && on ? ` (now ${resolveTheme().label})` : ''}</div>
-                  <div style={{ fontSize: 12, color: T.muted, marginTop: 2 }}>{o.sub}</div>
+                  <div style={{ fontWeight: 600, fontSize: F.md }}>{on ? '● ' : '○ '}{o.title}{o.id === 'auto' && on ? ` (now ${resolveTheme().label})` : ''}</div>
+                  <div style={{ fontSize: F.sm, color: T.muted, marginTop: 2 }}>{o.sub}</div>
                 </div>
               </Card>
             </button>

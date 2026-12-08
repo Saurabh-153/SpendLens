@@ -442,7 +442,6 @@ def projection(groups, goals, assumptions, today=None):
 
 
 # ---------------------------------------------------------------- exposure (what the money is really in)
-EXPOSURES = ["Equity", "Gold", "Debt", "Cash"]
 _EXTRA_LABELS = {"elss": "ELSS (Tax saver)", "arbritage": "Arbitrage", "arbitrage": "Arbitrage"}
 
 

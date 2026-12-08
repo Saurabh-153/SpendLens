@@ -5,10 +5,11 @@ import {
   type EquityAudit, type EquityEvent, type EquityEventInput, type EquityEventKind, type EquityIssue,
   type EquityStock, type EquityStockDetail, type EquitySummary,
 } from '../api'
-import { T, fmt, fmtFull, pnlColor, signed } from '../theme'
-import { Tile } from './HoldingsKpis'
-import KpiSection, { LineItem } from './KpiSection'
-import { btn, Card, Field, input, label, Modal, smallBtn } from './ui'
+import { F, T, fmt, fmtFull, pnlColor, signed } from '../theme'
+import KpiSection, { LineItem, Meter, Tile } from './KpiSection'
+import { btn, Card, Field, input, label, Modal, Seg, smallBtn, tabular, Tabs, td, th, LoadState } from './ui'
+import { param, setParams } from '../nav'
+import { ask } from './feedback'
 
 type Tab = 'dividends' | 'stocks' | 'audit' | 'actions'
 const TABS: { id: Tab; label: string }[] = [
@@ -36,25 +37,14 @@ const START_FY = 'FY2023-24'
 const levelColor = (l: EquityIssue['level']) => (l === 'error' ? T.negative : l === 'warning' ? T.warn : T.muted)
 const pct = (v: number | null | undefined) => (v == null ? '—' : `${v.toFixed(1)}%`)
 const dayBefore = (d: string) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10) }
-const th: CSSProperties = { ...label, fontSize: 10.5, padding: '8px 10px', textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap', position: 'sticky', top: 0, background: T.surface }
-const td: CSSProperties = { padding: '6px 10px', fontSize: 12.5, textAlign: 'right', whiteSpace: 'nowrap' }
 const tdl: CSSProperties = { ...td, textAlign: 'left' }
 
 function urlTab(): Tab {
-  const t = new URLSearchParams(location.search).get('tab')
+  const t = param('view')
   return TABS.some(x => x.id === t) ? (t as Tab) : 'dividends'
 }
 
-const num = { fontVariantNumeric: 'tabular-nums' } as const
-const tileSub = { fontSize: 12, color: T.muted } as const
-
-function Meter({ pct, color, title }: { pct: number; color: string; title: string }) {
-  return (
-    <div title={title} style={{ height: 6, borderRadius: 3, background: T.surface2, marginTop: 6, overflow: 'hidden' }}>
-      <div style={{ width: `${Math.max(0, Math.min(100, pct))}%`, height: '100%', background: color, borderRadius: 3 }} />
-    </div>
-  )
-}
+const tileSub = { fontSize: F.sm, color: T.muted } as const
 
 /** The KPI tiles above the tabs, in the Holdings style; "Show less" folds them into one line (remembered). */
 function LedgerKpis({ sum, audit, onAudit }: { sum: EquitySummary; audit: EquityAudit | null; onAudit: () => void }) {
@@ -84,11 +74,11 @@ function LedgerKpis({ sum, audit, onAudit }: { sum: EquitySummary; audit: Equity
     <KpiSection storageKey="spendlens.ledgerKpisCompact" label="Stock ledger" line={line}>
       <section aria-label="Stock ledger KPIs" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
         <Tile name="Current value" value={fmt(k.value)}>
-          <div style={tileSub}>Invested <b style={{ color: T.text, ...num }}>{fmt(k.invested)}</b> · {k.held_count} stocks held</div>
+          <div style={tileSub}>Invested <b style={{ color: T.text, ...tabular }}>{fmt(k.invested)}</b> · {k.held_count} stocks held</div>
           <Meter pct={held.length ? (up / held.length) * 100 : 0} color={T.positive} title="Share of held stocks in profit" />
         </Tile>
         <Tile name="Unrealised gain"
-          value={<span style={{ color: pnlColor(k.unrealized) }}>{signed(k.unrealized)} <span style={{ fontSize: 14, fontWeight: 600 }}>{pctText(onCost)}</span></span>}>
+          value={<span style={{ color: pnlColor(k.unrealized) }}>{signed(k.unrealized)} <span style={{ fontSize: F.md, fontWeight: 600 }}>{pctText(onCost)}</span></span>}>
           <div style={tileSub}><span style={{ color: T.positive }}>{up} up</span> · <span style={{ color: T.negative }}>{down} down</span> · on cost</div>
         </Tile>
         <Tile name="Realised gains" value={<span style={{ color: pnlColor(k.realized) }}>{signed(k.realized)}</span>}>
@@ -96,11 +86,11 @@ function LedgerKpis({ sum, audit, onAudit }: { sum: EquitySummary; audit: Equity
           <div style={tileSub}>FIFO lots, before brokerage and tax</div>
         </Tile>
         <Tile name={`Dividends ${sum.current_fy}`} value={fmt(k.dividends_fy)}>
-          <div style={tileSub}>Last 4 quarters <b style={{ color: T.text, ...num }}>{fmt(trailing)}</b>{yieldPct != null && <> · yield <b style={{ color: T.text, ...num }}>{yieldPct.toFixed(2)}%</b></>}</div>
-          <div style={tileSub}>All time <b style={{ color: T.text, ...num }}>{fmt(k.dividends_total)}</b></div>
+          <div style={tileSub}>Last 4 quarters <b style={{ color: T.text, ...tabular }}>{fmt(trailing)}</b>{yieldPct != null && <> · yield <b style={{ color: T.text, ...tabular }}>{yieldPct.toFixed(2)}%</b></>}</div>
+          <div style={tileSub}>All time <b style={{ color: T.text, ...tabular }}>{fmt(k.dividends_total)}</b></div>
         </Tile>
         <Tile name="Annual return (XIRR)" value={k.xirr != null ? `${k.xirr.toFixed(1)}%` : '–'}>
-          <div style={tileSub}>Including dividends · price only <b style={{ color: T.text, ...num }}>{pct(k.xirr_ex_div)}</b></div>
+          <div style={tileSub}>Including dividends · price only <b style={{ color: T.text, ...tabular }}>{pct(k.xirr_ex_div)}</b></div>
           {k.xirr_coverage_pct != null && <>
             <div style={tileSub}>Covers {k.xirr_coverage_pct}% of current value</div>
             <Meter pct={k.xirr_coverage_pct} color={T.accent} title="Share of current value with a known cost" />
@@ -117,19 +107,6 @@ function LedgerKpis({ sum, audit, onAudit }: { sum: EquitySummary; audit: Equity
   )
 }
 
-function Seg<V extends string>({ value, options, onChange }: { value: V; options: { id: V; label: string }[]; onChange: (v: V) => void }) {
-  return (
-    <div style={{ display: 'inline-flex', border: `1px solid ${T.hairline}`, borderRadius: 8, overflow: 'hidden' }}>
-      {options.map(o => (
-        <button key={o.id} onClick={() => onChange(o.id)} style={{
-          padding: '5px 11px', fontSize: 12.5, border: 'none', cursor: 'pointer',
-          background: value === o.id ? T.accent : 'transparent', color: value === o.id ? '#fff' : T.muted, fontWeight: value === o.id ? 600 : 400,
-        }}>{o.label}</button>
-      ))}
-    </div>
-  )
-}
-
 export default function Ledger() {
   const [account, setAccount] = useState('ALL')
   const [tab, setTabState] = useState<Tab>(urlTab)
@@ -142,12 +119,7 @@ export default function Ledger() {
   const [editing, setEditing] = useState<{ id?: number; init: Partial<EquityEventInput> } | null>(null)
   const [detail, setDetail] = useState<string | null>(null)
 
-  const setTab = (t: Tab) => {
-    const u = new URL(location.href)
-    u.searchParams.set('tab', t)
-    history.replaceState(null, '', u)
-    setTabState(t)
-  }
+  const setTab = (t: Tab) => { setParams({ view: t }); setTabState(t) }
   const load = useCallback(() => {
     Promise.all([getEquitySummary(account), getEquityAudit(account), getEquityEvents()])
       .then(([s, a, e]) => { setSum(s); setAudit(a); setEvents(e.events); setError('') })
@@ -162,30 +134,30 @@ export default function Ledger() {
   const saveEvent = (id: number | undefined, e: EquityEventInput) =>
     (id ? updateEquityEvent(id, e) : addEquityEvent(e)).then(() => { setEditing(null); load() })
 
-  if (!sum) return <div style={{ padding: 20, color: error ? T.negative : T.muted }}>{error || 'Loading…'}</div>
+  if (!sum) return <LoadState error={error} />
   const empty = sum.accounts.length === 0
   const lastRefresh = audit?.log.find(l => l.kind === 'refresh')
 
   return (
     <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px 14px', flexWrap: 'wrap' }}>
-        <h1 style={{ fontSize: 20, fontWeight: 700 }}>Ledger</h1>
+        <h1 style={{ fontSize: F.lg, fontWeight: 700 }}>Ledger</h1>
         {sum.accounts.length > 1 && (
           <Seg value={account} onChange={setAccount} options={[{ id: 'ALL', label: 'All' }, ...sum.accounts.map(a => ({ id: a, label: a }))]} />
         )}
         <div style={{ flex: 1 }} />
-        <span style={{ fontSize: 11.5, color: T.muted }}>{lastRefresh ? `Refreshed ${lastRefresh.at.slice(0, 16)} UTC` : 'Not refreshed yet'}</span>
+        <span style={{ fontSize: F.sm, color: T.muted }}>{lastRefresh ? `Refreshed ${lastRefresh.at.slice(0, 16)} UTC` : 'Not refreshed yet'}</span>
         <button style={btn()} disabled={busy || empty} onClick={refresh} title="Fetch prices, splits and dividends from Yahoo and reconcile them with your statements">
           {busy ? 'Refreshing…' : '↻ Refresh'}
         </button>
       </div>
-      {error && <div style={{ color: T.negative, fontSize: 12.5 }}>{error}</div>}
-      {notice && <div style={{ color: T.muted, fontSize: 12.5 }}>{notice}</div>}
+      {error && <div style={{ color: T.negative, fontSize: F.sm }}>{error}</div>}
+      {notice && <div style={{ color: T.muted, fontSize: F.sm }}>{notice}</div>}
 
       {empty ? (
         <Card style={{ padding: 24, maxWidth: 640 }}>
           <div style={{ fontWeight: 600, marginBottom: 8 }}>No broker data yet</div>
-          <div style={{ fontSize: 13, color: T.muted, lineHeight: 1.6 }}>
+          <div style={{ fontSize: F.sm, color: T.muted, lineHeight: 1.6 }}>
             Put your Zerodha Console files in a folder with one sub-folder per demat account (tradebook/SK, tradebook/SS): the equity
             <b> tradebooks</b>, <b>dividend</b> statements and the <b>holdings</b> statement. Stop the backend, run{' '}
             <code>python spendlens/import_broker.py tradebook</code>, and start it again. The data is stored in SpendLens, so the files can be deleted.
@@ -194,17 +166,8 @@ export default function Ledger() {
       ) : (
         <>
           <LedgerKpis sum={sum} audit={audit} onAudit={() => setTab('audit')} />
-          <div role="tablist" style={{ display: 'flex', gap: 4, borderBottom: `1px solid ${T.border}`, overflowX: 'auto' }}>
-            {TABS.map(t => (
-              <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} style={{
-                border: 'none', background: 'transparent', padding: '10px 16px', fontSize: 14, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', marginBottom: -1,
-                color: tab === t.id ? T.text : T.muted, borderBottom: `2px solid ${tab === t.id ? T.accent : 'transparent'}`,
-              }}>
-                {t.label}
-                {t.id === 'audit' && sum.issue_counts.error > 0 && <span style={{ marginLeft: 6, color: T.negative, fontWeight: 700 }}>{sum.issue_counts.error}</span>}
-              </button>
-            ))}
-          </div>
+          <Tabs value={tab} tabs={TABS} onChange={setTab}
+            badge={id => id === 'audit' && sum.issue_counts.error > 0 && <span style={{ marginLeft: 6, color: T.negative, fontWeight: 700 }}>{sum.issue_counts.error}</span>} />
           {tab === 'dividends' && <Dividends sum={sum} />}
           {tab === 'stocks' && <Stocks sum={sum} onOpen={setDetail} onRefresh={refresh} busy={busy} refreshedAt={lastRefresh?.at ?? null} />}
           {tab === 'audit' && <Coverage sum={sum} />}
@@ -224,11 +187,11 @@ function Coverage({ sum }: { sum: EquitySummary }) {
     <Card style={{ padding: '12px 16px' }}>
       <div style={{ ...label, marginBottom: 6 }}>Data coverage</div>
       {Object.entries(sum.coverage).map(([a, c]) => (
-        <div key={a} style={{ fontSize: 12.5, color: T.muted, padding: '2px 0' }}>
+        <div key={a} style={{ fontSize: F.sm, color: T.muted, padding: '2px 0' }}>
           <b style={{ color: T.text }}>{a}</b> · dividend statements to {c.statement_to ?? '—'} (Yahoo fills after that) · last trade {c.last_trade ?? '—'}
         </div>
       ))}
-      <div style={{ fontSize: 11.5, color: T.muted, marginTop: 8, lineHeight: 1.5 }}>
+      <div style={{ fontSize: F.sm, color: T.muted, marginTop: 8, lineHeight: 1.5 }}>
         XIRR counts every buy as money out, every sale, buyback and dividend as money in, and today’s value as the last inflow.
         Brokerage and taxes are not in the tradebook, so returns are slightly higher than net. Dividends are gross (before TDS).
       </div>
@@ -254,12 +217,12 @@ function Dividends({ sum }: { sum: EquitySummary }) {
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
         <Seg value={by} onChange={setBy} options={[{ id: 'quarter', label: 'By quarter' }, { id: 'year', label: 'By year' }]} />
         <Seg value={show} onChange={setShow} options={[{ id: 'all', label: 'All' }, { id: 'held', label: 'Held' }, { id: 'exited', label: 'Exited' }]} />
-        <label style={{ fontSize: 12.5, color: T.muted }}>From{' '}
-          <select style={{ ...input, width: 'auto', padding: '4px 8px', fontSize: 12.5 }} value={from} onChange={e => setFrom(e.target.value)}>
+        <label style={{ fontSize: F.sm, color: T.muted }}>From{' '}
+          <select style={{ ...input, width: 'auto', padding: '4px 8px', fontSize: F.sm }} value={from} onChange={e => setFrom(e.target.value)}>
             {d.years.map(y => <option key={y}>{y}</option>)}
           </select>
         </label>
-        <span style={{ fontSize: 11.5, color: T.muted }}>Indian financial year: Q1 = Apr–Jun. <span style={{ color: T.accent }}>*</span> includes rows fetched from Yahoo.</span>
+        <span style={{ fontSize: F.sm, color: T.muted }}>Indian financial year: Q1 = Apr–Jun. <span style={{ color: T.accent }}>*</span> includes rows fetched from Yahoo.</span>
       </div>
       <Card style={{ padding: 0, overflow: 'auto', maxHeight: '70vh' }}>
         <table style={{ borderCollapse: 'collapse', width: '100%' }}>
@@ -275,7 +238,7 @@ function Dividends({ sum }: { sum: EquitySummary }) {
                 <tr key={r.symbol} style={{ borderTop: `1px solid ${T.hairline}` }}>
                   <td style={{ ...tdl, position: 'sticky', left: 0, background: T.surface, fontWeight: 600 }}>
                     {r.symbol}{r.sources.includes('yahoo') && <span style={{ color: T.accent }}>*</span>}
-                    {r.status === 'exited' && <span style={{ color: T.muted, fontWeight: 400, fontSize: 11 }}> · exited</span>}
+                    {r.status === 'exited' && <span style={{ color: T.muted, fontWeight: 400, fontSize: F.xs }}> · exited</span>}
                   </td>
                   {cols.map(c => <td key={c} style={{ ...td, color: vals[c] ? T.text : T.muted }}>{vals[c] ? fmtFull(vals[c]) : '·'}</td>)}
                   <td style={{ ...td, fontWeight: 600 }}>{fmtFull(r.sel)}</td>
@@ -321,14 +284,14 @@ function Stocks({ sum, onOpen, onRefresh, busy, refreshedAt }: {
     unreal: { key: 'unreal', head: 'Unrealised', cell: s => (s.unrealized != null && s.status === 'held' ? <span style={{ color: pnlColor(s.unrealized) }}>{signed(s.unrealized)}</span> : dash) },
     exitQty: { key: 'exitQty', head: 'Exit qty', cell: s => q(s.exit_qty), title: () => 'Shares sold in the closing sales, after the last purchase' },
     exitPrice: { key: 'exitPrice', head: 'Exit price', cell: s => (s.exit_price == null ? dash : <>{s.exit_price.toFixed(2)}
-      {s.split_factor_since_exit != null && s.split_factor_since_exit !== 1 && s.exit_price_adj != null && <span style={{ color: T.muted, fontSize: 11 }}> ({s.exit_price_adj.toFixed(2)} adj.)</span>}</>),
+      {s.split_factor_since_exit != null && s.split_factor_since_exit !== 1 && s.exit_price_adj != null && <span style={{ color: T.muted, fontSize: F.xs }}> ({s.exit_price_adj.toFixed(2)} adj.)</span>}</>),
       title: s => 'Average price of the closing sales, weighted by quantity' + (s.split_factor_since_exit && s.split_factor_since_exit !== 1 ? `; ${s.split_factor_since_exit}× shares after later splits, so ${s.exit_price_adj} on today’s basis` : '') },
     priceNow: { key: 'priceNow', head: 'Price now', cell: s => (s.price != null ? s.price.toFixed(2) : dash), title: s => (s.price_date ? `Yahoo close ${s.price_date}` : 'Run Refresh prices') },
     sinceExit: { key: 'sinceExit', head: 'Since exit', cell: s => (s.change_since_exit_pct == null ? dash
       : <span style={{ color: pnlColor(s.change_since_exit_pct), fontWeight: 600 }}>{s.change_since_exit_pct > 0 ? '+' : ''}{s.change_since_exit_pct.toFixed(1)}%</span>),
       title: () => 'Today’s price against the exit price (adjusted for later splits)' },
     valueNow: { key: 'valueNow', head: 'Value now', cell: s => (s.exit_value_now == null ? dash : <>{fmt(s.exit_value_now)}
-      {s.exit_value != null && <span style={{ color: pnlColor(s.exit_value_now - s.exit_value), fontSize: 11 }}> {signed(s.exit_value_now - s.exit_value)}</span>}</>),
+      {s.exit_value != null && <span style={{ color: pnlColor(s.exit_value_now - s.exit_value), fontSize: F.xs }}> {signed(s.exit_value_now - s.exit_value)}</span>}</>),
       title: () => 'The exit shares at today’s price, and the difference from what the sale brought in' },
     exitValue: { key: 'exitValue', head: 'Exit value', cell: s => (s.exit_value ? fmt(s.exit_value) : dash) },
     sold: { key: 'sold', head: 'Sold (all time)', cell: s => (s.sold_qty ? <>{+s.sold_qty.toFixed(3)} <span style={{ color: T.muted }}>· {fmt(s.sale_value)}</span></> : dash), title: () => 'Every sale and buyback, as traded (counts before a split are not adjusted)' },
@@ -350,11 +313,11 @@ function Stocks({ sum, onOpen, onRefresh, busy, refreshedAt }: {
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
         <Seg value={show} onChange={setShow} options={[{ id: 'held', label: `Held (${sum.kpis.held_count})` }, { id: 'exited', label: `Exited (${sum.kpis.exited_count})` }, { id: 'all', label: 'All' }]} />
         {show !== 'held' && (
-          <button style={{ ...btn(), padding: '5px 11px', fontSize: 12.5, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={onRefresh}
+          <button style={{ ...btn(), padding: '5px 11px', fontSize: F.sm, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={onRefresh}
             title="Fetch today’s prices (and splits, dividends) from Yahoo">{busy ? 'Refreshing…' : '↻ Refresh prices'}</button>
         )}
-        {show !== 'held' && refreshedAt && <span style={{ fontSize: 11.5, color: T.muted }}>prices {refreshedAt.slice(0, 16)} UTC</span>}
-        <span style={{ fontSize: 11.5, color: T.muted }}>
+        {show !== 'held' && refreshedAt && <span style={{ fontSize: F.sm, color: T.muted }}>prices {refreshedAt.slice(0, 16)} UTC</span>}
+        <span style={{ fontSize: F.sm, color: T.muted }}>
           Click a stock for its full history. Exit = the closing sales after the last purchase (price is their average). XIRR “price only” leaves dividends out.
         </span>
       </div>
@@ -415,24 +378,24 @@ function AuditView({ audit, onFix, onOpen, onReload }: { audit: EquityAudit; onF
           { id: 'warning', label: `Warnings (${audit.issues.filter(i => i.level === 'warning').length})` },
           { id: 'info', label: 'Info' }, { id: 'all', label: 'All' }]} />
         {audit.holdings_checks.map(c => (
-          <span key={c.account} style={{ fontSize: 12, color: c.matched === c.total ? T.positive : T.negative }}>
+          <span key={c.account} style={{ fontSize: F.sm, color: c.matched === c.total ? T.positive : T.negative }}>
             {c.account}: {c.matched}/{c.total} holdings match the statement of {c.as_of}
           </span>
         ))}
       </div>
       <Card style={{ padding: 0, marginBottom: 18 }}>
-        {list.length === 0 && <div style={{ padding: 14, fontSize: 13, color: T.positive }}>Nothing here: every share count the statements show is explained by the history.</div>}
+        {list.length === 0 && <div style={{ padding: 14, fontSize: F.sm, color: T.positive }}>Nothing here: every share count the statements show is explained by the history.</div>}
         {list.map((i, n) => {
           const fix = fixFor(i)
           return (
             <div key={n} style={{ display: 'flex', gap: 10, padding: '9px 14px', borderTop: n ? `1px solid ${T.hairline}` : 'none', alignItems: 'flex-start', flexWrap: 'wrap' }}>
               <span style={{ width: 8, height: 8, borderRadius: 4, background: levelColor(i.level), marginTop: 6, flexShrink: 0 }} />
               <div style={{ flex: 1, minWidth: 220 }}>
-                <div style={{ fontSize: 13 }}>
+                <div style={{ fontSize: F.sm }}>
                   {i.account && <b>{i.account} · </b>}
                   {i.symbol && <a onClick={() => onOpen(i.symbol)} style={{ color: T.accent, cursor: 'pointer', fontWeight: 600 }}>{i.symbol}</a>} {i.message}
                 </div>
-                {i.hint && <div style={{ fontSize: 12, color: T.muted, marginTop: 2 }}>{i.hint}</div>}
+                {i.hint && <div style={{ fontSize: F.sm, color: T.muted, marginTop: 2 }}>{i.hint}</div>}
               </div>
               {fix && <button style={smallBtn} onClick={() => onFix(fix)}>Fix…</button>}
               {i.kind === 'cost_unknown' && <button style={smallBtn} onClick={() => onOpen(i.symbol)}>Show events</button>}
@@ -461,7 +424,7 @@ function AuditView({ audit, onFix, onOpen, onReload }: { audit: EquityAudit; onF
       </Card>
       {entry && (
         <Modal title={entry.title} onClose={() => setEntry(null)}>
-          <pre style={{ fontSize: 11.5, maxHeight: '60vh', overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{JSON.stringify(entry.body, null, 1)}</pre>
+          <pre style={{ fontSize: F.sm, maxHeight: '60vh', overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{JSON.stringify(entry.body, null, 1)}</pre>
         </Modal>
       )}
     </>
@@ -485,7 +448,7 @@ function Actions({ events, onEdit, onDelete }: { events: EquityEvent[]; onEdit: 
         <div style={{ flex: 1 }} />
         <button style={btn(true)} onClick={() => onEdit(undefined, {})}>+ Add action</button>
       </div>
-      <div style={{ fontSize: 12, color: T.muted, marginBottom: 10, maxWidth: 820 }}>
+      <div style={{ fontSize: F.sm, color: T.muted, marginBottom: 10, maxWidth: 820 }}>
         Things that change a share count outside the tradebook. Refresh adds splits from Yahoo; built-in ones cover what Yahoo misses.
         An action with no account applies to every account that held the stock.
       </div>
@@ -496,7 +459,7 @@ function Actions({ events, onEdit, onDelete }: { events: EquityEvent[]; onEdit: 
             {list.map(e => (
               <tr key={e.id} style={{ borderTop: `1px solid ${T.hairline}` }}>
                 <td style={tdl}>{e.ex_date}</td>
-                <td style={{ ...tdl, fontWeight: 600, fontSize: 11.5 }}>{e.kind}</td>
+                <td style={{ ...tdl, fontWeight: 600, fontSize: F.sm }}>{e.kind}</td>
                 <td style={tdl}>{e.symbol}</td>
                 <td style={tdl}>{e.account || 'all'}</td>
                 <td style={tdl}>{eventText(e)}</td>
@@ -505,7 +468,7 @@ function Actions({ events, onEdit, onDelete }: { events: EquityEvent[]; onEdit: 
                 <td style={tdl}>
                   {e.source !== 'builtin' && <>
                     <button style={{ ...smallBtn, marginRight: 6 }} onClick={() => onEdit(e.id, e)}>Edit</button>
-                    <button style={smallBtn} onClick={() => { if (confirm(`Delete ${e.kind} ${e.symbol} ${e.ex_date}?`)) onDelete(e.id) }}>Delete</button>
+                    <button style={smallBtn} onClick={async () => { if (await ask(`Delete ${e.kind} ${e.symbol} ${e.ex_date}?`)) onDelete(e.id) }}>Delete</button>
                   </>}
                 </td>
               </tr>
@@ -533,7 +496,7 @@ function EventDialog({ id, init, accounts, onClose, onSave }: {
           {(Object.keys(KIND_HELP) as EquityEventKind[]).map(k => <option key={k} value={k}>{k.replace('_', ' ').toLowerCase()}</option>)}
         </select>
       </Field>
-      <div style={{ fontSize: 12, color: T.muted, margin: '-4px 0 10px' }}>{KIND_HELP[e.kind]}</div>
+      <div style={{ fontSize: F.sm, color: T.muted, margin: '-4px 0 10px' }}>{KIND_HELP[e.kind]}</div>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         <Field name="Stock symbol"><input style={input} value={e.symbol} onChange={x => set({ symbol: x.target.value.toUpperCase() })} /></Field>
         <Field name="Ex / effective date"><input style={input} type="date" value={e.ex_date} onChange={x => set({ ex_date: x.target.value })} /></Field>
@@ -558,7 +521,7 @@ function EventDialog({ id, init, accounts, onClose, onSave }: {
         </div>
       )}
       <Field name="Note"><input style={input} value={e.note} onChange={x => set({ note: x.target.value })} /></Field>
-      {err && <div style={{ color: T.negative, fontSize: 12.5, marginBottom: 8 }}>{err}</div>}
+      {err && <div style={{ color: T.negative, fontSize: F.sm, marginBottom: 8 }}>{err}</div>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
         <button style={btn()} onClick={onClose}>Cancel</button>
         <button style={btn(true)} onClick={() => onSave(id, e).catch(x => setErr(x.message))}>Save</button>
@@ -573,7 +536,7 @@ function StockDialog({ symbol, account, onClose, onFix }: { symbol: string; acco
   useEffect(() => { getEquityStock(symbol, account).then(setD).catch(e => setErr(e.message)) }, [symbol, account])
   return (
     <Modal title={symbol} onClose={onClose}>
-      {!d ? <div style={{ color: err ? T.negative : T.muted }}>{err || 'Loading…'}</div> : (
+      {!d ? <LoadState kind="lines" error={err} /> : (
         <div style={{ maxHeight: '70vh', overflow: 'auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', marginBottom: 6 }}>
             <div style={{ ...label, flex: 1 }}>Trades and actions</div>

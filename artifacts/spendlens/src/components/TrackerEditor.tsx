@@ -3,9 +3,10 @@ import {
   createTracker, deleteTracker, getCategories, getReminders, getSubcategories, getTrackers, updateTracker,
   type Category, type Reminder, type Subcategory, type Tracker, type TrackerCostLink, type TrackerPause,
 } from '../api'
-import { T } from '../theme'
+import { F, T } from '../theme'
 import { REMINDER_PALETTE, Swatches } from './reminderUi'
-import { btn, dangerBtn, Field, input, label, Modal, smallBtn } from './ui'
+import EditorFooter from './EditorFooter'
+import { btn, Field, input, label, Modal, smallBtn } from './ui'
 
 export const TRACKER_WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const PAUSES: { id: TrackerPause; text: string }[] = [{ id: 'vacation', text: 'Vacations' }, { id: 'IN', text: 'India holidays' }, { id: 'US', text: 'US holidays' }]
@@ -36,7 +37,6 @@ export default function TrackerEditor({ tracker, nextColour, onClose, onSaved }:
   const [adding, setAdding] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [confirmDelete, setConfirmDelete] = useState(false)
 
   useEffect(() => {
     Promise.all([getCategories(), getSubcategories(), getReminders()])
@@ -102,17 +102,17 @@ export default function TrackerEditor({ tracker, nextColour, onClose, onSaved }:
               <button key={p.id} type="button" aria-pressed={pause.includes(p.id)} style={toggleBtn(pause.includes(p.id))} onClick={() => setPause(flip(pause, p.id))}>{p.text}</button>
             ))}
           </div>
-          <div style={{ fontSize: 11.5, color: T.muted, marginTop: 5, lineHeight: 1.5 }}>Paused days lower the week’s goal instead of counting as missed.</div>
+          <div style={{ fontSize: F.sm, color: T.muted, marginTop: 5, lineHeight: 1.5 }}>Paused days lower the week’s goal instead of counting as missed.</div>
         </div>
         <div style={{ marginBottom: 12 }}>
           <div style={{ ...label, marginBottom: 5 }}>Link spending</div>
           {links.length > 0 && (
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
               {links.map(l => (
-                <span key={linkKey(l)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, background: T.surface2, border: `1px solid ${T.border}`, borderRadius: 999, padding: '3px 4px 3px 10px' }}>
+                <span key={linkKey(l)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: F.sm, background: T.surface2, border: `1px solid ${T.border}`, borderRadius: 999, padding: '3px 4px 3px 10px' }}>
                   {linkText(l)}
                   <button type="button" aria-label={`Remove ${linkText(l)}`} onClick={() => setLinks(links.filter(x => linkKey(x) !== linkKey(l)))}
-                    style={{ border: 'none', background: 'transparent', color: T.muted, cursor: 'pointer', fontSize: 14, lineHeight: 1, padding: '0 4px' }}>×</button>
+                    style={{ border: 'none', background: 'transparent', color: T.muted, cursor: 'pointer', fontSize: F.md, lineHeight: 1, padding: '0 4px' }}>×</button>
                 </span>
               ))}
             </div>
@@ -126,7 +126,7 @@ export default function TrackerEditor({ tracker, nextColour, onClose, onSaved }:
               )),
             ])}
           </select>
-          <div style={{ fontSize: 11.5, color: T.muted, marginTop: 5, lineHeight: 1.5 }}>
+          <div style={{ fontSize: F.sm, color: T.muted, marginTop: 5, lineHeight: 1.5 }}>
             Powers the “what a {name.trim() || 'tracker'} day costs” card: this spending on ticked days against the other days it counts on.
           </div>
         </div>
@@ -136,20 +136,7 @@ export default function TrackerEditor({ tracker, nextColour, onClose, onSaved }:
             {rems.map(r => <option key={r.id} value={r.id}>{r.name}{r.amount ? ` · ₹${Math.round(r.amount).toLocaleString('en-IN')}` : ''}</option>)}
           </select>
         </Field>
-        {error && <div role="alert" style={{ color: T.negative, fontSize: 12.5, marginBottom: 10 }}>{error}</div>}
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          {tracker && !confirmDelete && <button type="button" style={dangerBtn} disabled={busy} onClick={() => setConfirmDelete(true)}>Delete</button>}
-          {tracker && confirmDelete && (
-            <>
-              <span style={{ fontSize: 12.5, color: T.muted }}>Delete it and every tick?</span>
-              <button type="button" style={{ ...dangerBtn, background: T.danger, color: '#fff', borderColor: T.danger }} disabled={busy} onClick={remove}>Yes, delete</button>
-              <button type="button" style={smallBtn} onClick={() => setConfirmDelete(false)}>Keep</button>
-            </>
-          )}
-          <div style={{ flex: 1 }} />
-          <button type="button" style={btn()} onClick={onClose}>Cancel</button>
-          <button type="submit" style={{ ...btn(true), opacity: busy ? 0.6 : 1 }} disabled={busy}>{tracker ? 'Save' : 'Add tracker'}</button>
-        </div>
+        <EditorFooter error={error} busy={busy} submit={tracker ? 'Save' : 'Add tracker'} deleteAsk="Delete it and every tick?" onDelete={tracker ? remove : undefined} onClose={onClose} />
       </form>
     </Modal>
   )
@@ -171,14 +158,14 @@ export function TrackerManager({ onClose, onChanged }: { onClose: () => void; on
   }
   return (
     <Modal title="Manage trackers" onClose={onClose}>
-      {error && <div role="alert" style={{ color: T.negative, fontSize: 12.5, marginBottom: 10 }}>{error}</div>}
-      {list.length === 0 && !error && <p style={{ fontSize: 13, color: T.muted, marginBottom: 12 }}>No trackers yet. Add one for anything you want to tick off by day, such as Gym or Office.</p>}
+      {error && <div role="alert" style={{ color: T.negative, fontSize: F.sm, marginBottom: 10 }}>{error}</div>}
+      {list.length === 0 && !error && <p style={{ fontSize: F.sm, color: T.muted, marginBottom: 12 }}>No trackers yet. Add one for anything you want to tick off by day, such as Gym or Office.</p>}
       {list.map((t, i) => (
         <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: i ? `1px solid ${T.hairline}` : undefined }}>
           <span style={{ width: 12, height: 12, borderRadius: 3, background: t.color, flexShrink: 0 }} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 13.5, fontWeight: 600 }}>{t.name}</div>
-            <div style={{ fontSize: 11.5, color: T.muted }}>{t.target_per_week}× a week · {weekdayText(t.weekdays)}</div>
+            <div style={{ fontSize: F.md, fontWeight: 600 }}>{t.name}</div>
+            <div style={{ fontSize: F.sm, color: T.muted }}>{t.target_per_week}× a week · {weekdayText(t.weekdays)}</div>
           </div>
           <button type="button" style={smallBtn} onClick={() => setEdit(t)}>Edit</button>
         </div>

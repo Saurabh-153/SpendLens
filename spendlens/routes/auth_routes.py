@@ -13,12 +13,9 @@ from db.base import row_dict, utc_now_text
 from db.engine import get_session
 from db.user_defaults import seed_user
 from db.models import AccessRequest, AuthSession, ModuleGrant, User
+from ._common import bad as _bad
 
 router = APIRouter(prefix="/spendlens/api", tags=["auth"])
-
-
-def _bad(msg, status=400):
-    raise HTTPException(status_code=status, detail=msg)
 
 
 def _public_user(u: User):

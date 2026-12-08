@@ -8,6 +8,7 @@ from datetime import date
 from accrual import _deposits, _iso
 from db.base import row_dict
 from db.models.portfolio import LedgerTransaction
+from equity import fy_of
 from portfolio import xirr
 
 
@@ -15,12 +16,6 @@ from portfolio import xirr
 def rows(session):
     """Every ledger row as a dict, oldest first."""
     return [row_dict(t) for t in session.query(LedgerTransaction).order_by(LedgerTransaction.tx_date, LedgerTransaction.id).all()]
-
-
-def fy_of(d):
-    """Indian financial year label for an ISO date: 2026-04-01 .. 2027-03-31 -> FY2026-27."""
-    y = int(d[:4]) + (1 if int(d[5:7]) >= 4 else 0)
-    return f"FY{y - 1}-{str(y)[2:]}"
 
 
 def _virtual_flows(h, today):

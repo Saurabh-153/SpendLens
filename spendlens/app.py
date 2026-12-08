@@ -18,6 +18,7 @@ from db import failover
 
 import auth
 import security
+import telegram_bot
 failover.startup()  # Alembic builds or upgrades the schema (db/migrate.py); on PostgreSQL also the SQLite mirror
 auth.bootstrap_admin()  # first start only: the admin who owns the existing data
 auth.announce_reset_code()  # the sign-in page's "Forgot password?" asks for it; only this console shows it
@@ -46,6 +47,7 @@ app.add_middleware(
 failover.install(app)  # read-only guard while PostgreSQL is down; see db/failover.py
 app.include_router(router)
 start_scheduler(refresh_and_snapshot)  # daily equity / NAV update after market close, with catch-up
+telegram_bot.start()  # expenses sent to the Telegram bot, including those queued while this was off (needs TELEGRAM_BOT_TOKEN)
 
 # Built frontend (pnpm --filter @workspace/spendlens run build)
 web_dir = Path(__file__).parent.parent / "artifacts" / "spendlens" / "dist" / "public"

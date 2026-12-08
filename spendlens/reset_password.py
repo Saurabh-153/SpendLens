@@ -10,18 +10,13 @@ import argparse
 import getpass
 import os
 import secrets
-import socket
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from cli import require_backend_stopped  # noqa: E402
+
 MIN_LENGTH = 8
-
-
-def _backend_running(port):
-    with socket.socket() as s:
-        s.settimeout(0.5)
-        return s.connect_ex(("127.0.0.1", port)) == 0
 
 
 def main(argv=None):
@@ -30,8 +25,7 @@ def main(argv=None):
     ap.add_argument("--random", action="store_true", help="set a random password and print it")
     ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", 5000)))
     args = ap.parse_args(argv)
-    if _backend_running(args.port):
-        raise SystemExit(f"The backend is running on port {args.port}. Stop it first, then run this again.")
+    require_backend_stopped(args.port)
 
     if args.random or not sys.stdin.isatty():
         password = secrets.token_urlsafe(12)

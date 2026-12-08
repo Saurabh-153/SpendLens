@@ -100,6 +100,37 @@ def test_single_expense_create_update_delete(client, seeded_db):
     assert client.get(f"{API}/expenses/{e['id']}").status_code == 404
 
 
+def test_search_finds_by_note_category_subcategory_amount_and_dates(client, seeded_db):
+    cat, (alpha, beta) = make_category(client, subs=("Qqalpha", "Qqbeta"))
+    for day, amount, note, sub in [("2021-08-03", 4217.5, "Dentist 100%_done", alpha["id"]), ("2021-09-10", 60, "bus", beta["id"]),
+                                   ("2021-09-11", 70, "", None)]:
+        assert client.post(f"{API}/expenses", json={"category_id": cat["id"], "date": day, "amount": amount, "note": note,
+                                                     "subcategory_id": sub}).status_code == 201
+
+    def search(**params):
+        return client.get(f"{API}/expenses/search", params={"category_id": cat["id"], **params}).json()
+
+    everything = search()
+    assert everything["count"] == 3 and everything["total"] == 4347.5 and not everything["truncated"]
+    assert [r["date"] for r in everything["results"]] == ["2021-09-11", "2021-09-10", "2021-08-03"], "newest first"
+    assert set(everything["results"][0]) == {"id", "date", "amount", "note", "category_id", "category", "icon", "color",
+                                              "subcategory_id", "subcategory"}
+    assert [r["note"] for r in search(q="DENTIST")["results"]] == ["Dentist 100%_done"], "the note, in any case"
+    assert search(q="100%_d")["count"] == 1 and search(q="100%xd")["count"] == 0, "% and _ are plain characters"
+    assert [r["subcategory"] for r in search(q="qqbeta")["results"]] == ["Qqbeta"]
+    assert search(q="4217.5")["count"] == 1 and search(q="4,217.5")["count"] == 1, "an exact amount"
+    assert client.get(f"{API}/expenses/search", params={"q": cat["name"]}).json()["count"] == 3, "the category name"
+    assert search(**{"from": "2021-09-01"})["count"] == 2 and search(to="2021-08-31")["count"] == 1
+    assert client.get(f"{API}/expenses/search", params={"from": "September"}).status_code == 400
+
+    csv_text = client.get(f"{API}/expenses/export", params={"category_id": cat["id"]})
+    assert csv_text.headers["content-type"].startswith("text/csv")
+    lines = csv_text.text.strip().split("\n")
+    assert lines[0] == "Date,Category,Sub-category,Amount,Note,Cashback"
+    assert [ln.split(",")[0] for ln in lines[1:]] == ["2021-08-03", "2021-09-10", "2021-09-11"], "oldest first"
+    assert lines[1].split(",")[2:5] == ["Qqalpha", "4217.5", "Dentist 100%_done"]
+
+
 def test_new_spend_needs_an_open_category_and_a_valid_subcategory(client, seeded_db):
     cat, (alpha, _) = make_category(client)
     other, (other_sub, _) = make_category(client)

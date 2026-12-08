@@ -1,48 +1,12 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo } from 'react'
 import type { ExposureData, Holding, PortfolioKpis } from '../api'
 import { MIX, colorOf } from '../exposure'
-import { T, fmt, pnlColor, signed } from '../theme'
-import { card, label } from './ui'
-import KpiSection, { LineItem } from './KpiSection'
+import { F, T, fmt, pnlColor, signed } from '../theme'
+import { card, tabular } from './ui'
+import KpiSection, { LineItem, Meter, Spark, Tile } from './KpiSection'
 
-const num = { fontVariantNumeric: 'tabular-nums' } as const
-
-export function Tile({ name, value, children }: { name: string; value: ReactNode; children?: ReactNode }) {
-  return (
-    <div style={{ ...card, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-      <div style={label}>{name}</div>
-      <div style={{ fontFamily: 'var(--font-display, inherit)', fontSize: 26, fontWeight: 700, letterSpacing: -0.3, lineHeight: 1.15, ...num }}>{value}</div>
-      {children}
-    </div>
-  )
-}
-
-const sub = { fontSize: 12, color: T.muted } as const
+const sub = { fontSize: F.sm, color: T.muted } as const
 const SIP_ROWS = [['Equity', 'Equity'], ['Debt', 'Fixed income'], ['Gold', 'Gold']] as const
-
-function Meter({ pct, color, title }: { pct: number; color: string; title: string }) {
-  return (
-    <div title={title} style={{ height: 6, borderRadius: 3, background: T.surface2, marginTop: 6, overflow: 'hidden' }}>
-      <div style={{ width: `${Math.max(0, Math.min(100, pct))}%`, height: '100%', background: color, borderRadius: 3 }} />
-    </div>
-  )
-}
-
-function Spark({ points }: { points: number[] }) {
-  if (points.length < 2) return null
-  const W = 200, H = 36
-  const lo = Math.min(...points), hi = Math.max(...points)
-  const x = (i: number) => (i / (points.length - 1)) * (W - 6) + 3
-  const y = (v: number) => 5 + (1 - (v - lo) / (hi - lo || 1)) * (H - 10)
-  const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p).toFixed(1)}`).join('')
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="Net worth, last 30 days" style={{ display: 'block', width: '100%', height: 36, marginTop: 4 }}>
-      <path d={`${d}L${x(points.length - 1)},${H}L${x(0)},${H}Z`} fill={T.accent} opacity="0.12" />
-      <path d={d} fill="none" stroke={T.accent} strokeWidth="2" vectorEffect="non-scaling-stroke" />
-      <circle cx={x(points.length - 1)} cy={y(points[points.length - 1])} r="3" fill={T.accent} />
-    </svg>
-  )
-}
 
 /** The next SIP date among all holdings that have a SIP day, as '5 Nov'. */
 function nextSip(holdings: Holding[]): string | null {
@@ -98,45 +62,45 @@ export default function HoldingsKpis({ holdings, totals, k, ex }: { k: Portfolio
       <section aria-label="Portfolio KPIs" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
         <Tile name="Net worth" value={fmt(totals.present)}>
           <div style={sub}>
-            Invested <b style={{ color: T.text, ...num }}>{fmt(totals.invested)}</b>
-            {r?.change != null && <> · <span style={{ color: pnlColor(r.change), ...num }}>{signed(r.change)} ({r.change_pct}%) in 30 days</span></>}
+            Invested <b style={{ color: T.text, ...tabular }}>{fmt(totals.invested)}</b>
+            {r?.change != null && <> · <span style={{ color: pnlColor(r.change), ...tabular }}>{signed(r.change)} ({r.change_pct}%) in 30 days</span></>}
           </div>
-          <Spark points={trend} />
+          <Spark points={trend} label="Net worth, last 30 days" style={{ marginTop: 4 }} />
         </Tile>
 
         <Tile name="Total gain"
-          value={<span style={{ color: pnlColor(totals.pnl) }}>{signed(totals.pnl)} <span style={{ fontSize: 14, fontWeight: 600 }}>{signed(totals.pct, x => `${x.toFixed(1)}%`)}</span></span>}>
-          {xirr != null && <div style={sub}>Annual return (XIRR) <b style={{ color: T.text, ...num }}>{xirr.toFixed(1)}%</b></div>}
+          value={<span style={{ color: pnlColor(totals.pnl) }}>{signed(totals.pnl)} <span style={{ fontSize: F.md, fontWeight: 600 }}>{signed(totals.pct, x => `${x.toFixed(1)}%`)}</span></span>}>
+          {xirr != null && <div style={sub}>Annual return (XIRR) <b style={{ color: T.text, ...tabular }}>{xirr.toFixed(1)}%</b></div>}
           <div style={sub}>{holdings.length} holdings · <span style={{ color: T.positive }}>{up} up</span> · <span style={{ color: T.negative }}>{down} down</span></div>
           <Meter pct={holdings.length ? (up / holdings.length) * 100 : 0} color={T.positive} title="Share of holdings in profit" />
         </Tile>
 
-        <Tile name="Monthly SIP" value={<>{fmt(totals.sip)}<small style={{ fontSize: 14, color: T.muted, fontWeight: 600 }}> /mo</small></>}>
+        <Tile name="Monthly SIP" value={<>{fmt(totals.sip)}<small style={{ fontSize: F.md, color: T.muted, fontWeight: 600 }}> /mo</small></>}>
           {split && SIP_ROWS.map(([key, name]) => (
             <div key={key} title={key === 'Debt' ? 'PF, FD, debt and liquid funds, emergency fund and cash' : undefined} style={{ ...sub, display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-              <span>{name}</span><b style={{ color: T.text, ...num }}>{fmt(split[key])}</b>
+              <span>{name}</span><b style={{ color: T.text, ...tabular }}>{fmt(split[key])}</b>
             </div>
           ))}
           <div style={sub}>{next ? <>Next SIP <b style={{ color: T.text }}>{next}</b> · </> : null}{holdings.filter(h => h.sip_amount > 0).length} running</div>
         </Tile>
 
         <Tile name="Safety net"
-          value={cover == null ? '–' : <span style={{ color: coverColor }}>{cover.toFixed(1)}<small style={{ fontSize: 14, color: T.muted, fontWeight: 600 }}> months</small></span>}>
-          {k && <div style={sub}>{fmt(k.safety.emergency)} emergency fund{k.safety.monthly_spend > 0 && <> · you spend <b style={{ color: T.text, ...num }}>{fmt(k.safety.monthly_spend)}</b>/mo</>}</div>}
+          value={cover == null ? '–' : <span style={{ color: coverColor }}>{cover.toFixed(1)}<small style={{ fontSize: F.md, color: T.muted, fontWeight: 600 }}> months</small></span>}>
+          {k && <div style={sub}>{fmt(k.safety.emergency)} emergency fund{k.safety.monthly_spend > 0 && <> · you spend <b style={{ color: T.text, ...tabular }}>{fmt(k.safety.monthly_spend)}</b>/mo</>}</div>}
           {cover != null && <div style={sub}><b style={{ color: coverColor }}>{coverNote}</b> · aim for 6 months</div>}
           {cover != null && <Meter pct={(cover / 6) * 100} color={coverColor} title="Months covered, out of 6" />}
         </Tile>
 
         {k && (
           <Tile name={`Income ${k.ledger.fy}`} value={fmt(k.ledger.dividends + k.ledger.realized)}>
-            <div style={sub}>Dividends <b style={{ color: T.text, ...num }}>{fmt(k.ledger.dividends)}</b> · realised gains <b style={{ color: T.text, ...num }}>{fmt(k.ledger.realized)}</b></div>
+            <div style={sub}>Dividends <b style={{ color: T.text, ...tabular }}>{fmt(k.ledger.dividends)}</b> · realised gains <b style={{ color: T.text, ...tabular }}>{fmt(k.ledger.realized)}</b></div>
             <div style={sub}>This financial year so far</div>
           </Tile>
         )}
         {fiPct != null && (
-          <Tile name="Financial independence" value={<>{fiPct.toFixed(0)}<small style={{ fontSize: 14, color: T.muted, fontWeight: 600 }}>% there</small></>}>
+          <Tile name="Financial independence" value={<>{fiPct.toFixed(0)}<small style={{ fontSize: F.md, color: T.muted, fontWeight: 600 }}>% there</small></>}>
             <div style={sub}>Net worth ÷ 25 × your yearly spend of {fmt(spend * 12)}</div>
-            <div style={sub}>Target <b style={{ color: T.text, ...num }}>{fmt(fiTarget)}</b></div>
+            <div style={sub}>Target <b style={{ color: T.text, ...tabular }}>{fmt(fiTarget)}</b></div>
             <Meter pct={fiPct} color={T.accent} title="Progress to 25 times yearly spending" />
           </Tile>
         )}
@@ -166,8 +130,8 @@ export function Allocation({ ex }: { ex: ExposureData }) {
   return (
     <section aria-label="Allocation" style={{ ...card, padding: '14px 16px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'baseline' }}>
-        <h2 style={{ fontSize: 15 }}>Allocation against your plan</h2>
-        <span style={{ fontSize: 12, color: T.muted }}>{hasTargets ? 'Marks show your target split. ' : ''}Cash counts as Debt.</span>
+        <h2 style={{ fontSize: F.md }}>Allocation against your plan</h2>
+        <span style={{ fontSize: F.sm, color: T.muted }}>{hasTargets ? 'Marks show your target split. ' : ''}Cash counts as Debt.</span>
       </div>
       <div role="img" aria-label="Allocation" style={{ position: 'relative', display: 'flex', height: 18, margin: '22px 0 8px', borderRadius: 6 }}>
         {rows.map((e, i) => (
@@ -178,19 +142,19 @@ export function Allocation({ ex }: { ex: ExposureData }) {
         ))}
         {hasTargets && ticks.map(t => (
           <span key={t} style={{ position: 'absolute', top: -7, bottom: -7, left: `${t}%`, width: 2, background: T.text, opacity: 0.7 }}>
-            <em style={{ position: 'absolute', top: -14, left: '50%', transform: 'translateX(-50%)', fontSize: 10, fontStyle: 'normal', color: T.muted, whiteSpace: 'nowrap' }}>{Math.round(t)}%</em>
+            <em style={{ position: 'absolute', top: -14, left: '50%', transform: 'translateX(-50%)', fontSize: F.xs, fontStyle: 'normal', color: T.muted, whiteSpace: 'nowrap' }}>{Math.round(t)}%</em>
           </span>
         ))}
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '8px 16px', marginTop: 10, fontSize: 12.5 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '8px 16px', marginTop: 10, fontSize: F.sm }}>
         {rows.map(e => {
           const off = e.drift ?? 0, on = e.target == null || Math.abs(off) < 2
           return (
             <div key={e.name} style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
               <i style={{ width: 10, height: 10, borderRadius: 3, background: colorOf(e.name), flexShrink: 0, alignSelf: 'center' }} />
-              <b>{e.name}</b><span style={num}>{e.pct.toFixed(1)}%</span>
+              <b>{e.name}</b><span style={tabular}>{e.pct.toFixed(1)}%</span>
               {e.target != null && (
-                <span style={{ color: T.muted, fontSize: 11.5 }}>
+                <span style={{ color: T.muted, fontSize: F.sm }}>
                   target {e.target}% · {on ? <span style={{ color: T.positive }}>on target</span>
                     : <span style={{ color: T.warn }}>{off > 0 ? 'over by ' : 'short by '}{fmt(Math.abs(e.add ?? (off / 100) * ex.total))}</span>}
                 </span>

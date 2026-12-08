@@ -34,7 +34,7 @@ MODULE_IDS = [m["id"] for m in MODULES]
 MODULE_OF_PATH = {
     "budget": "expense", "categories": "expense", "subcategories": "expense", "expenses": "expense", "dashboard": "expense",
     "export": "holdings", "forecast": "expense", "reminder-categories": "expense", "reminders": "expense",
-    "calendar.ics": "expense", "vacations": "expense", "trackers": "expense",
+    "calendar.ics": "expense", "vacations": "expense", "trackers": "expense", "telegram": "expense",
     "holding-columns": "holdings", "holding-groups": "holdings", "holdings": "holdings", "portfolio": "holdings",
     "prices": "holdings", "sip-log": "holdings", "mf": "holdings",
     "transactions": "ledger", "ledger": "ledger", "equity": "ledger",

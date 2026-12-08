@@ -86,14 +86,29 @@ Carlo), `ledger.py`, `sip.py`/`accrual.py` (applied lazily on read, logged in `s
 twice; FD/RD values computed, not stored), `prices.py` (background scheduler for Yahoo/AMFI prices),
 `forecast.py`, `subcategories.py`, `cards.py` (with per-bank parsers `cards_<bank>.py` registered in `PARSERS`,
 and an opt-in Anthropic fallback in `_llm_complete` that tests replace), `card_float.py`, `card_advisor.py`,
-`card_perks.py`. Card dates, SIP dates, holidays and tracker KPIs on the calendar are computed, not stored. Table
+`card_perks.py`. Shared helpers: `cards_text.py` (amounts and dates in statements), `cli.py` (command-line tools), `routes/_common.py`
+(`bad`, `split_csv`, `csv_cell`). `telegram_bot.py` (daemon thread started in app.py when `TELEGRAM_BOT_TOKEN` is set) long-polls Telegram,
+saves each update in `telegram_inbox` before confirming it, and writes the expense in the same transaction that marks
+the row added; `telegram_parse.py` reads amount/date/note and resolves the category (learned keyword → category name →
+note rules), `telegram_ai.py` is the opt-in Gemini fallback (`_complete` is what tests replace), and
+`relay/apps-script/Code.gs` is the optional safety net. The bot serves user 1 only; tests replace `telegram_bot.tg` /
+`relay`. Card dates, SIP dates, holidays and tracker KPIs on the calendar are computed, not stored. Table
 relationships are documented in `DATA_MODEL.md`.
 
-**Frontend.** `src/api.ts` is the single typed client used by every page. `App.tsx` handles top-bar navigation
-and URL params (`?page=…&tab=…&tool=…`), and `auth.tsx` + `Login.tsx` handle sign-in. Admin tools are registered
-in `ADMIN_TOOLS` in `components/Admin.tsx`, with the tools themselves in `components/admin/`. Shared primitives
-(Card, Modal, Field, …) are in `components/ui.tsx`. There is no frontend test suite, so typecheck + build is the
-gate.
+**Frontend.** `src/api.ts` is the single typed client used by every page. `App.tsx` has the top bar with four
+pages (Overview, Expense, Investments, Cards) plus Admin; `components/Investments.tsx` holds the Holdings tabs, MF
+Analysis and Ledger. The address is the source of truth (`?page=…&tab=…&view=…&tool=…&card=…`): change it with
+`setParams` / `navigate` from `src/nav.ts` (they push history entries, so Back works), never `history.replaceState`
+directly. `auth.tsx` + `Login.tsx` handle sign-in. Admin tools are registered in `ADMIN_TOOLS` in
+`components/Admin.tsx`, with the tools themselves in `components/admin/`. Shared primitives (Card, Modal, Field,
+Seg, Tabs, cardTitle, table styles, Skeleton, LoadState, …) are in `components/ui.tsx`; KPI tiles, meters and sparklines in
+`components/KpiSection.tsx`; date formatting in `dates.ts`; the Delete / Cancel / Save row of the calendar editors in
+`components/EditorFooter.tsx`. Use these instead of a local copy; `toast()` and `ask()` (instead of `confirm()`) are in
+`components/feedback.tsx`; icons are in `components/icons.tsx`. Any `title` attribute is shown by
+`components/Tooltips.tsx`. Text sizes come only from the five-step scale `F` in `theme.ts`, and status colours from
+`T.positive` / `T.negative` / `T.warn` / `T.danger`, which differ between light and dark themes (read them during
+render, not at module load). Hover and focus states are in `index.css`. There is no frontend test suite, so
+typecheck + build is the gate.
 
 ## Tests
 

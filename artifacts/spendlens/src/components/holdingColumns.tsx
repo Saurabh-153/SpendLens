@@ -1,7 +1,9 @@
 import type { CSSProperties, ReactNode } from 'react'
 import type { ColumnLayout, Holding } from '../api'
-import { T, fmt, pnlColor, signed } from '../theme'
+import { F, T, fmt, pnlColor, signed } from '../theme'
+import { monthYear } from '../dates'
 import { displayName, titleCase } from '../names'
+import { ord } from './reminderUi'
 
 // The Holdings table is drawn from COLUMNS below. To add a column, add one entry to that list: header, cell, group-row cell,
 // and when it shows are all in the entry, so nothing else in the table needs touching.
@@ -39,14 +41,12 @@ export function layoutColumns(layout: ColumnLayout): Column[] {
 export const columnLabel = (c: Column) => c.heads.map(h => h.label).join(' / ')
 
 export const pct = (n: number) => `${n >= 0 ? '+' : ''}${n.toFixed(1)}%`
-export const monthYear = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
 export const tagsOf = (h: Holding) => (h.tags || '').split(',').map(t => t.trim()).filter(Boolean)
 
-export const td: CSSProperties = { padding: '11px 14px', textAlign: 'right', fontSize: 13, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }
-export const sub: CSSProperties = { fontSize: 11, color: T.muted, marginTop: 3 }
-const small: CSSProperties = { fontSize: 11, fontWeight: 400 }
+export const td: CSSProperties = { padding: '11px 14px', textAlign: 'right', fontSize: F.sm, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }
+export const sub: CSSProperties = { fontSize: F.xs, color: T.muted, marginTop: 3 }
+const small: CSSProperties = { fontSize: F.xs, fontWeight: 400 }
 
-const ord = (d: number) => `${d}${[11, 12, 13].includes(d % 100) ? 'th' : ['th', 'st', 'nd', 'rd'][d % 10] ?? 'th'}`
 // A tag the name or the group already says ("Small Cap Fund" on "Axis Small Cap Fund") adds nothing to the row.
 const squash = (s: string) => s.toLowerCase().replace(/\(.*?\)/g, '').replace(/\bfund\b/g, '').replace(/[^a-z0-9]/g, '')
 const shownTags = (h: Holding, group: string) => tagsOf(h).filter(t => t.toLowerCase() !== group.toLowerCase() && (!squash(t) || !squash(h.name).includes(squash(t))))
@@ -61,7 +61,7 @@ const buyZone = (h: Holding) => {
 const lastPrice = (h: Holding) => h.asset_type === 'MF' ? (h.nav > 0 ? `NAV ₹${money(h.nav, 4)}` : '')
   : ['EQ', 'GOLD'].includes(h.asset_type) && h.cmp > 0 ? `@ ₹${money(h.cmp)}` : ''
 
-const pill = (c: string): CSSProperties => ({ display: 'inline-block', fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999, whiteSpace: 'nowrap', color: c, background: `color-mix(in srgb, ${c} 16%, transparent)` })
+const pill = (c: string): CSSProperties => ({ display: 'inline-block', fontSize: F.xs, fontWeight: 600, padding: '2px 8px', borderRadius: 999, whiteSpace: 'nowrap', color: c, background: `color-mix(in srgb, ${c} 16%, transparent)` })
 
 /** Gain in rupees with the return as a pill (red-toned below -25%). */
 function GainCell({ pl, p }: { pl: number; p: number }) {
@@ -82,7 +82,7 @@ function WithShare({ value, part, total }: { value: string; part: number; total:
       <span style={{ width: 84, height: 4, borderRadius: 2, background: T.border, overflow: 'hidden' }}>
         <i style={{ display: 'block', width: `${Math.min(100, p * 2.5)}%`, height: '100%', background: T.accent, borderRadius: 2 }} />
       </span>
-      <span style={{ ...small, color: T.muted, fontSize: 11 }}>{p.toFixed(1)}%</span>
+      <span style={{ ...small, color: T.muted, fontSize: F.xs }}>{p.toFixed(1)}%</span>
     </div>
   )
 }
@@ -98,7 +98,7 @@ function RangeBar({ h }: { h: Holding }) {
         {buy != null && <b style={{ position: 'absolute', top: -4, left: at(buy), width: 4, height: 12, borderRadius: 2, background: T.text, transform: 'translateX(-2px)' }} />}
         <u style={{ position: 'absolute', top: -2, left: at(h.cmp), width: 8, height: 8, borderRadius: '50%', border: `2px solid ${T.accent}`, background: T.surface, transform: 'translateX(-4px)', textDecoration: 'none' }} />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: T.muted }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: F.xs, color: T.muted }}>
         <span>{money(h.week52_low, 0)}</span><span>{money(h.week52_high, 0)}</span>
       </div>
     </div>
@@ -125,9 +125,9 @@ export const COLUMNS: Column[] = [
     },
     groupStyle: { textAlign: 'left', fontWeight: 700 },
     groupCell: (g, c) => <>
-      <span style={{ display: 'inline-block', width: 14, color: T.muted, fontSize: 10 }}>{c.expanded ? '▼' : '▶'}</span>
+      <span style={{ display: 'inline-block', width: 14, color: T.muted, fontSize: F.xs }}>{c.expanded ? '▼' : '▶'}</span>
       {c.color && <i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: c.color, marginRight: 8 }} />}
-      {g.name} <span style={{ color: T.muted, fontWeight: 400, fontSize: 12, marginLeft: 6 }}>{g.items.length} holdings</span>
+      {g.name} <span style={{ color: T.muted, fontWeight: 400, fontSize: F.sm, marginLeft: 6 }}>{g.items.length} holdings</span>
     </>,
   },
   {

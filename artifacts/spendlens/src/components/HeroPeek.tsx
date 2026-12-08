@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { HEROES, HeroArt, getEnabledHeroes, type Hero } from '../heroes'
-import { T } from '../theme'
+import { F, T } from '../theme'
 
 const H = 190   // height of a standing hero, in px
 
@@ -38,30 +38,30 @@ function ChatBox({ hero, onClose }: { hero: Hero; onClose: () => void }) {
           <div style={{ marginLeft: -28, marginTop: 0 }}><HeroArt key={hero.id} hero={hero} size={120} /></div>
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 700, fontSize: 14 }}>{hero.name}</div>
-          <div style={{ fontSize: 11, color: T.muted }}>{hero.universe} · {hero.pose}</div>
+          <div style={{ fontWeight: 700, fontSize: F.md }}>{hero.name}</div>
+          <div style={{ fontSize: F.xs, color: T.muted }}>{hero.universe} · {hero.pose}</div>
         </div>
         <button onClick={onClose} aria-label="Close chat" title="Close (Esc)" style={{
-          width: 30, height: 30, borderRadius: 8, border: 'none', cursor: 'pointer', background: 'transparent', color: T.muted, fontSize: 20, lineHeight: 1,
+          width: 30, height: 30, borderRadius: 8, border: 'none', cursor: 'pointer', background: 'transparent', color: T.muted, fontSize: F.lg, lineHeight: 1,
         }}>×</button>
       </div>
       <div style={{ flex: 1, overflowY: 'auto', padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
         {msgs.map((m, i) => (
           <div key={i} style={{
-            alignSelf: m.from === 'me' ? 'flex-end' : 'flex-start', maxWidth: '82%', padding: '8px 12px', fontSize: 13, lineHeight: 1.4,
+            alignSelf: m.from === 'me' ? 'flex-end' : 'flex-start', maxWidth: '82%', padding: '8px 12px', fontSize: F.sm, lineHeight: 1.4,
             borderRadius: 14, borderBottomRightRadius: m.from === 'me' ? 4 : 14, borderBottomLeftRadius: m.from === 'hero' ? 4 : 14,
             background: m.from === 'me' ? T.accent : T.surface2, color: m.from === 'me' ? '#fff' : T.text,
           }}>{m.text}</div>
         ))}
         <div ref={end} />
       </div>
-      <div style={{ padding: '0 14px 6px', fontSize: 10.5, color: T.muted }}>Demo chat: no real answers yet, just one-liners.</div>
+      <div style={{ padding: '0 14px 6px', fontSize: F.xs, color: T.muted }}>Demo chat: no real answers yet, just one-liners.</div>
       <form onSubmit={send} style={{ display: 'flex', gap: 8, padding: '4px 12px 12px' }}>
         <input autoFocus value={text} onChange={e => setText(e.target.value)} placeholder={`Message ${hero.name}…`} style={{
-          flex: 1, minWidth: 0, background: T.surface2, border: `1px solid ${T.border}`, borderRadius: 20, color: T.text, padding: '9px 14px', fontSize: 13, outline: 'none', fontFamily: 'inherit',
+          flex: 1, minWidth: 0, background: T.surface2, border: `1px solid ${T.border}`, borderRadius: 20, color: T.text, padding: '9px 14px', fontSize: F.sm, outline: 'none', fontFamily: 'inherit',
         }} />
         <button type="submit" disabled={!text.trim()} style={{
-          border: 'none', borderRadius: 20, padding: '0 16px', background: T.accent, color: '#fff', fontWeight: 600, fontSize: 13, cursor: 'pointer', opacity: text.trim() ? 1 : 0.5,
+          border: 'none', borderRadius: 20, padding: '0 16px', background: T.accent, color: '#fff', fontWeight: 600, fontSize: F.sm, cursor: 'pointer', opacity: text.trim() ? 1 : 0.5,
         }}>Send</button>
       </form>
     </div>
@@ -116,11 +116,11 @@ export default function HeroPeek() {
           </div>
           <div style={{
             position: 'absolute', right: Math.round(H * 0.8) + 14, bottom: 96, width: 'max-content', maxWidth: 230, padding: '9px 12px', borderRadius: 12,
-            background: T.surface, color: T.text, border: `1px solid ${T.border}`, fontSize: 12.5, lineHeight: 1.4, fontWeight: 500,
+            background: T.surface, color: T.text, border: `1px solid ${T.border}`, fontSize: F.sm, lineHeight: 1.4, fontWeight: 500,
             boxShadow: '0 6px 20px rgba(0,0,0,.35)', opacity: open ? 1 : 0, transform: open ? 'none' : 'translateY(8px)',
             transition: 'opacity .2s ease .55s, transform .25s ease .55s', pointerEvents: 'none',
           }}>
-            <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: 0.6, textTransform: 'uppercase', color: T.accent, marginBottom: 2 }}>{hero.name} · {hero.pose}</div>
+            <div style={{ fontSize: F.xs, fontWeight: 700, letterSpacing: 0.6, textTransform: 'uppercase', color: T.accent, marginBottom: 2 }}>{hero.name} · {hero.pose}</div>
             {quip}
           </div>
         </div>

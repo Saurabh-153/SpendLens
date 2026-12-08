@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createAdminUser, getAdminUsers, setUserModules, updateAdminUser, type AdminUser, type ModuleId, type ModuleInfo } from '../../api'
 import { useAuth } from '../../auth'
-import { T } from '../../theme'
+import { F, T } from '../../theme'
 import { Switch } from '../reminderUi'
 import { AdminHeader, btn, Card, dangerBtn, Field, input, Modal, smallBtn } from '../ui'
 
@@ -46,12 +46,12 @@ function NewUser({ modules, onClose, onDone }: { modules: ModuleInfo[]; onClose:
           {modules.map(m => (
             <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 0' }}>
               <Switch checked={picked.includes(m.id)} onChange={v => toggle(m.id, v)} label={m.label} />
-              <span style={{ fontSize: 13 }}>{m.label}</span>
+              <span style={{ fontSize: F.sm }}>{m.label}</span>
             </div>
           ))}
         </Field>
       )}
-      {error && <p style={{ color: T.danger, fontSize: 12.5, marginBottom: 10 }}>{error}</p>}
+      {error && <p style={{ color: T.danger, fontSize: F.sm, marginBottom: 10 }}>{error}</p>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
         <button style={btn()} onClick={onClose}>Cancel</button>
         <button style={btn(true)} onClick={save} disabled={!email || password.length < 8}>Create</button>
@@ -68,9 +68,9 @@ function ResetPassword({ user, onClose, onDone }: { user: AdminUser; onClose: ()
   }
   return (
     <Modal title={`New password for ${user.email}`} onClose={onClose}>
-      <p style={{ color: T.muted, fontSize: 12.5, marginBottom: 12 }}>They are signed out everywhere and must use this password next time.</p>
+      <p style={{ color: T.muted, fontSize: F.sm, marginBottom: 12 }}>They are signed out everywhere and must use this password next time.</p>
       <Field name="New password (min 8)"><input style={input} type="text" value={password} onChange={e => setPassword(e.target.value)} autoComplete="off" autoFocus /></Field>
-      {error && <p style={{ color: T.danger, fontSize: 12.5, marginBottom: 10 }}>{error}</p>}
+      {error && <p style={{ color: T.danger, fontSize: F.sm, marginBottom: 10 }}>{error}</p>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
         <button style={btn()} onClick={onClose}>Cancel</button>
         <button style={btn(true)} onClick={save} disabled={password.length < 8}>Set password</button>
@@ -100,11 +100,11 @@ export default function Users() {
     <div>
       <AdminHeader title="Users & modules" hint="Choose which modules each person can use. Turning one off only locks it - their data is kept. A user can ask for a locked module; those requests are under Access requests."
         action={<button style={btn(true)} onClick={() => setAdding(true)}>+ Add user</button>} />
-      {msg && <p style={{ color: msg.error ? T.danger : T.positive, fontSize: 12.5, marginBottom: 10 }}>{msg.text}</p>}
+      {msg && <p style={{ color: msg.error ? T.danger : T.positive, fontSize: F.sm, marginBottom: 10 }}>{msg.text}</p>}
       <Card style={{ padding: 0, overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: F.sm }}>
           <thead>
-            <tr style={{ textAlign: 'left', color: T.muted, fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.6 }}>
+            <tr style={{ textAlign: 'left', color: T.muted, fontSize: F.xs, textTransform: 'uppercase', letterSpacing: 0.6 }}>
               <th style={{ padding: '12px 14px' }}>User</th>
               {modules.map(m => <th key={m.id} style={{ padding: '12px 8px', textAlign: 'center' }}>{m.label}</th>)}
               <th style={{ padding: '12px 14px' }} />
@@ -116,9 +116,9 @@ export default function Users() {
               return (
                 <tr key={u.id} style={{ borderTop: `1px solid ${T.hairline}`, opacity: u.is_active ? 1 : 0.5 }}>
                   <td style={{ padding: '10px 14px' }}>
-                    <div style={{ fontWeight: 600 }}>{u.name || u.email}{admin && <span style={{ marginLeft: 8, fontSize: 10.5, color: T.accent }}>ADMIN</span>}{!u.is_active && <span style={{ marginLeft: 8, fontSize: 10.5, color: T.danger }}>INACTIVE</span>}</div>
-                    {u.name && <div style={{ color: T.muted, fontSize: 12 }}>{u.email}</div>}
-                    {!!u.pending?.length && <div style={{ color: T.warn, fontSize: 11.5 }}>Asked for: {u.pending.join(', ')}</div>}
+                    <div style={{ fontWeight: 600 }}>{u.name || u.email}{admin && <span style={{ marginLeft: 8, fontSize: F.xs, color: T.accent }}>ADMIN</span>}{!u.is_active && <span style={{ marginLeft: 8, fontSize: F.xs, color: T.danger }}>INACTIVE</span>}</div>
+                    {u.name && <div style={{ color: T.muted, fontSize: F.sm }}>{u.email}</div>}
+                    {!!u.pending?.length && <div style={{ color: T.warn, fontSize: F.sm }}>Asked for: {u.pending.join(', ')}</div>}
                   </td>
                   {modules.map(m => (
                     <td key={m.id} style={{ padding: '10px 8px', textAlign: 'center' }}>

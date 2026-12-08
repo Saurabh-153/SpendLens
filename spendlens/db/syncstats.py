@@ -12,7 +12,7 @@ from .replicate import SKIP, table_digest
 
 AREAS = {
     "Expense & budget": ["expenses", "categories", "subcategories", "subcategory_rules", "category_targets",
-                         "budget_history", "settings"],
+                         "budget_history", "settings", "telegram_inbox", "telegram_keywords"],
     "Portfolio": ["holdings", "transactions", "sip_log", "price_history", "price_runs", "portfolio_snapshots",
                   "holding_snapshots", "portfolio_goals", "portfolio_plan", "holding_groups", "app_prefs"],
     "MF analysis": ["mf_sources", "mf_fund_months", "mf_holdings", "mf_reports"],

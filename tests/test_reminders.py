@@ -14,7 +14,7 @@ import pytest
 from conftest import ROOT
 
 API = "/spendlens/api"
-HEAD = "c3e5a7b9d1f2"  # latest Alembic revision; the migration tests upgrade a real-data copy to it
+HEAD = "d4f6b8c0e2a3"  # latest Alembic revision; the migration tests upgrade a real-data copy to it
 _n = itertools.count(1)
 
 

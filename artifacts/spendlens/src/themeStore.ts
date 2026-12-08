@@ -80,6 +80,14 @@ let version = 0
 const listeners = new Set<() => void>()
 export const currentTheme = () => current
 export const themeVersion = () => version
+
+// Status colours. The bright set reads well on dark surfaces; on light ones it fails as text (green and amber on
+// white), so light themes get a darker set with at least 4.5:1 against white.
+const STATUS = {
+  dark: { warn: '#f59e0b', danger: '#ef4444', positive: '#22c55e', negative: '#f43f5e' },
+  light: { warn: '#b45309', danger: '#dc2626', positive: '#15803d', negative: '#e11d48' },
+} as const
+export const statusColors = () => STATUS[current.mode]
 export const subscribeTheme = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn) } }
 
 function apply() {
@@ -91,6 +99,10 @@ function apply() {
     '--text': p.text, '--muted': p.muted, '--side-bg': p.sideBg, '--danger-border': p.dangerBorder, '--today': p.today,
     '--bg-full': p.bgFull ?? p.bg, '--font': p.font ?? 'Inter, system-ui, sans-serif', '--font-display': p.displayFont ?? 'inherit', '--display-weight': p.displayWeight ?? '500',
     '--radius': p.radius ?? '10px', '--nav-bg': p.navBg ?? p.surface, '--nav-blur': p.navBlur ?? 'none', '--scroll': p.border,
+    // accents and status colours, for index.css (focus rings, toasts) and for styles built outside a render
+    '--accent': current.accent, '--accent2': current.accent2,
+    '--warn': STATUS[current.mode].warn, '--danger': STATUS[current.mode].danger,
+    '--positive': STATUS[current.mode].positive, '--negative': STATUS[current.mode].negative,
   }
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v)
   version++

@@ -143,12 +143,7 @@ def excel_kind(path):
 
 
 def _pdf_pages(path):
-    import logging
-    import pypdf
-    logging.getLogger("pypdf").setLevel(logging.ERROR)
-    reader = pypdf.PdfReader(str(path))
-    if reader.is_encrypted:
-        reader.decrypt("")
+    reader = _reader(path)
     pages = []
     for p in reader.pages:
         t = p.extract_text() or ""
@@ -366,12 +361,7 @@ def find(path, pattern, pages=None):
 def _pdf_layout(path, lo, hi):
     """Pages lo..hi (1-based) in layout mode: text kept where it sits on the page, so a label stays on the line of its
     value and two-column blocks read side by side. Far easier to read factsheets this way than plain extraction."""
-    import logging
-    import pypdf
-    logging.getLogger("pypdf").setLevel(logging.ERROR)
-    reader = pypdf.PdfReader(str(path))
-    if reader.is_encrypted:
-        reader.decrypt("")
+    reader = _reader(path)
     out = []
     for i in range(max(lo, 1), min(hi, len(reader.pages)) + 1):
         try:

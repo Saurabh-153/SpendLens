@@ -113,7 +113,29 @@ export interface Forecast {
 export const getForecast = (month: string) => req<Forecast>(`/forecast?month=${month}`)
 export const getDashboard = (month: string) => req<DashboardData>(`/dashboard?month=${month}`)
 export const addExpense = (category_id: number, date: string, amount: number, subcategory_id: number | null = null, note = '') =>
-  req('/expenses', 'POST', { category_id, date, amount, subcategory_id, note })
+  req<{ id: number }>('/expenses', 'POST', { category_id, date, amount, subcategory_id, note })
+export const deleteExpense = (id: number) => req(`/expenses/${id}`, 'DELETE')
+
+/** One expense found by the search, with its category and sub-category named. */
+export interface ExpenseHit {
+  id: number; date: string; amount: number; note: string; category_id: number; category: string; icon: string; color: string
+  subcategory_id: number | null; subcategory: string | null
+}
+/** `results` holds at most 200 rows (newest first); `count` and `total` cover every match. */
+export interface ExpenseSearch { results: ExpenseHit[]; count: number; total: number; truncated: boolean }
+/** Text matches the note, category or sub-category; a number also matches that exact amount. Dates are YYYY-MM-DD. */
+export interface ExpenseFilter { q?: string; from?: string; to?: string; category_id?: number }
+const filterQuery = (f: ExpenseFilter) => {
+  const q = new URLSearchParams()
+  if (f.q?.trim()) q.set('q', f.q.trim())
+  if (f.from) q.set('from', f.from)
+  if (f.to) q.set('to', f.to)
+  if (f.category_id) q.set('category_id', String(f.category_id))
+  return q.toString()
+}
+export const searchExpenses = (f: ExpenseFilter) => req<ExpenseSearch>(`/expenses/search?${filterQuery(f)}`)
+/** A CSV of every expense the filter matches (the same filter as the search). */
+export const expensesCsvUrl = (f: ExpenseFilter) => `${API_BASE}/expenses/export?${filterQuery(f)}`
 export interface EntryInput { id: number | null; subcategory_id: number | null; amount: number; note: string }
 export const setCellEntries = (category_id: number, date: string, entries: EntryInput[]) =>
   req('/expenses/cell-entries', 'PUT', { category_id, date, entries })
@@ -682,3 +704,19 @@ export const updateAdminUser = (id: number, u: { name?: string; role?: 'admin' |
 export const setUserModules = (id: number, modules: ModuleId[]) => req<AdminUser>(`/admin/users/${id}/modules`, 'PUT', { modules })
 export const getAccessRequests = (status?: AccessRequest['status']) => req<AccessRequest[]>(`/admin/access/requests${status ? `?status=${status}` : ''}`)
 export const decideAccessRequest = (id: number, approve: boolean, note: string) => req<AccessRequest>(`/admin/access/requests/${id}/${approve ? 'approve' : 'reject'}`, 'POST', { note })
+
+// Admin > Telegram: the expense bot's connection and the messages it could not place by itself
+export interface TelegramStatus {
+  configured: boolean; running: boolean; user_set: boolean; safety_net: boolean; ai: boolean
+  last_sync: string | null; last_error: string; safety_net_last_ok: string | null; safety_net_error: string
+  added: number; needs_category: number; failed: number
+}
+export interface TelegramMessage {
+  id: number; sent_at: string; text: string; status: 'needs_category' | 'failed'; error: string
+  amount: number | null; date: string | null; note: string | null   // null when the text could not be read
+}
+export const getTelegramStatus = () => req<TelegramStatus>('/telegram/status')
+export const getTelegramInbox = () => req<TelegramMessage[]>('/telegram/inbox')
+export const resolveTelegramMessage = (id: number, category_id: number, subcategory_id: number | null) =>
+  req<{ ok: boolean; expense_id: number }>(`/telegram/inbox/${id}/resolve`, 'POST', { category_id, subcategory_id })
+export const dismissTelegramMessage = (id: number) => req(`/telegram/inbox/${id}`, 'DELETE')

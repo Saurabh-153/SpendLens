@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getHoldingColumns, getHoldingGroups, saveHoldingColumns, setGroupHiddenColumns, type ColumnLayout, type HoldingGroup } from '../../api'
-import { T } from '../../theme'
+import { F, T } from '../../theme'
 import { AdminHeader, Card, label, smallBtn } from '../ui'
 import { COLUMNS, columnLabel, layoutColumns } from '../holdingColumns'
 
@@ -32,15 +32,15 @@ export default function HoldingColumnsTool() {
   return (
     <div>
       <AdminHeader title="Holdings columns" hint="Choose the columns of the Holdings table and their order. A column added in the code shows up here by itself." />
-      {error && <div style={{ fontSize: 12.5, marginBottom: 12, color: T.negative }}>{error}</div>}
+      {error && <div style={{ fontSize: F.sm, marginBottom: 12, color: T.negative }}>{error}</div>}
 
       <div style={{ ...label, marginBottom: 8 }}>Columns</div>
       <Card style={{ padding: 0, overflow: 'hidden' }}>
         {all.map((c, i) => (
-          <div key={c.key} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 16px', borderTop: i ? `1px solid ${T.hairline}` : undefined, fontSize: 13.5 }}>
+          <div key={c.key} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 16px', borderTop: i ? `1px solid ${T.hairline}` : undefined, fontSize: F.md }}>
             <input type="checkbox" disabled={c.locked} checked={c.locked || !layout.hidden.includes(c.key)} onChange={() => toggle(c.key)} />
             <span style={{ flex: 1, color: c.locked || !layout.hidden.includes(c.key) ? T.text : T.muted }}>
-              {columnLabel(c)}{c.locked && <span style={{ color: T.muted, fontSize: 11.5 }}> · always shown</span>}
+              {columnLabel(c)}{c.locked && <span style={{ color: T.muted, fontSize: F.sm }}> · always shown</span>}
             </span>
             <button style={{ ...smallBtn, opacity: i ? 1 : 0.4 }} disabled={!i} onClick={() => move(i, -1)}>↑</button>
             <button style={{ ...smallBtn, opacity: i < all.length - 1 ? 1 : 0.4 }} disabled={i === all.length - 1} onClick={() => move(i, 1)}>↓</button>
@@ -49,9 +49,9 @@ export default function HoldingColumnsTool() {
       </Card>
 
       <div style={{ ...label, margin: '22px 0 4px' }}>Show per group</div>
-      <div style={{ fontSize: 12, color: T.muted, marginBottom: 8 }}>Untick a column to leave its cells empty for that group, e.g. units for a liquid fund.</div>
+      <div style={{ fontSize: F.sm, color: T.muted, marginBottom: 8 }}>Untick a column to leave its cells empty for that group, e.g. units for a liquid fund.</div>
       <Card style={{ padding: 0, overflowX: 'auto' }}>
-        <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 13 }}>
+        <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: F.sm }}>
           <thead>
             <tr>
               <th style={{ ...label, textAlign: 'left', padding: '10px 16px' }}>Group</th>

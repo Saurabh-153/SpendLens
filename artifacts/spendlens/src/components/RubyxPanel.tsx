@@ -1,16 +1,10 @@
 import type { RubyxBenefits } from '../api'
-import { T, fmt, fmtFull } from '../theme'
-import { Card, label } from './ui'
+import { F, T, fmt, fmtFull } from '../theme'
+import { Card, capsHead as th, cardTitle, label } from './ui'
 
-const th = { color: T.muted, fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0.6 } as const
 const quarterLabel = (q: string) => `${q.slice(5)} ${q.slice(0, 4)}`   // "2025 Q3" -> "Q3 2025"
 
-const title = (t: string, right?: string) => (
-  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 }}>
-    <span style={{ ...label, fontSize: 12.5, letterSpacing: 0.8 }}>{t}</span>
-    {right && <span style={{ ...label, fontSize: 10.5, textTransform: 'none' }}>{right}</span>}
-  </div>
-)
+const title = (t: string, note?: string) => cardTitle(t, note, { gap: 12 })
 
 /** What an ICICI premium card gives beyond points: the yearly milestone, lounge access, and what redeeming costs.
  *  Every figure here is estimated from the bank's published terms and the statements, not read from a statement. */
@@ -29,18 +23,18 @@ export default function RubyxPanel({ b }: { b: RubyxBenefits }) {
 
         <div>
           <div style={{ ...label, marginBottom: 6 }}>Yearly milestone</div>
-          <div style={{ fontSize: 12.5, marginBottom: 4 }}>
+          <div style={{ fontSize: F.sm, marginBottom: 4 }}>
             {fmtFull(cur.spend)} this financial year
             <span style={{ color: T.muted }}> · next: {m.base.toLocaleString('en-IN')} points at {fmt(m.threshold)}, then +{m.step.toLocaleString('en-IN')} per extra ₹1L (up to {m.cap.toLocaleString('en-IN')})</span>
           </div>
           <div style={{ height: 8, background: T.surface2, borderRadius: 4, overflow: 'hidden', margin: '6px 0' }}>
             <div style={{ width: `${pct}%`, height: '100%', background: T.accent, borderRadius: 4 }} />
           </div>
-          <div style={{ fontSize: 11.5, color: T.muted, marginBottom: 10 }}>
+          <div style={{ fontSize: F.sm, color: T.muted, marginBottom: 10 }}>
             {fmt(cur.to_go)} more reaches {cur.next_points.toLocaleString('en-IN')} points
             ({fmtFull(Math.round(cur.next_points * b.point_value))}).
           </div>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: F.sm }}>
             <thead>
               <tr style={th}>
                 <th style={{ textAlign: 'left', padding: '4px 0' }}>Year</th><th style={{ textAlign: 'right' }}>Spend</th>
@@ -67,10 +61,10 @@ export default function RubyxPanel({ b }: { b: RubyxBenefits }) {
 
         <div>
           <div style={{ ...label, marginBottom: 6 }}>Lounge access</div>
-          <div style={{ fontSize: 12.5, marginBottom: 8 }}>
+          <div style={{ fontSize: F.sm, marginBottom: 8 }}>
             {lounge.visits} domestic visits a quarter when {lounge.lag ? "the previous quarter's" : 'the quarter\'s'} spend {lounge.lag ? 'is over' : 'reaches'} {fmt(lounge.threshold)}. Also: {lounge.extra}.
           </div>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: F.sm }}>
             <thead>
               <tr style={th}>
                 <th style={{ textAlign: 'left', padding: '4px 0' }}>Quarter</th><th style={{ textAlign: 'right' }}>Spend</th>
@@ -90,7 +84,7 @@ export default function RubyxPanel({ b }: { b: RubyxBenefits }) {
               ))}
             </tbody>
           </table>
-          <div style={{ fontSize: 11.5, color: T.muted, marginTop: 8 }}>
+          <div style={{ fontSize: F.sm, color: T.muted, marginTop: 8 }}>
             {lounge.lag ? "A tick means that quarter's spend earns visits in the next one. " : "A tick means the quarter reached the threshold. The bank's page does not say whether the same or the next quarter's visits are unlocked, so this assumes the same. "}Swipes are the ₹2 lounge-entry
             charges on the statement, which is what the card shows when it is presented, not a count of visits.
           </div>
@@ -98,19 +92,19 @@ export default function RubyxPanel({ b }: { b: RubyxBenefits }) {
 
         <div>
           <div style={{ ...label, marginBottom: 6 }}>Redeeming points</div>
-          <div style={{ fontSize: 12.5 }}>
+          <div style={{ fontSize: F.sm }}>
             Each redemption costs {fmtFull(Math.round(b.redemptions.per_redemption))} (₹99 handling fee plus GST).
             {b.redemptions.count > 0
               ? <> You have paid <b>{fmtFull(Math.round(b.redemptions.cost))}</b> over {b.redemptions.count} redemption{b.redemptions.count === 1 ? '' : 's'}.</>
               : ' None on the statements yet.'}
           </div>
-          <div style={{ fontSize: 11.5, color: T.muted, marginTop: 8 }}>
+          <div style={{ fontSize: F.sm, color: T.muted, marginTop: 8 }}>
             At ₹{b.point_value} a point, a fee of ₹117 is the value of about {Math.round(b.redemptions.per_redemption / b.point_value)} points,
             so redeeming a small balance gives most of it away: let points build up and redeem once.
           </div>
         </div>
       </div>
-      <div style={{ fontSize: 11.5, color: T.muted, marginTop: 14, paddingTop: 12, borderTop: `1px solid ${T.hairline}` }}>
+      <div style={{ fontSize: F.sm, color: T.muted, marginTop: 14, paddingTop: 12, borderTop: `1px solid ${T.hairline}` }}>
         Years are financial years (April to March); the bank may count the milestone from your card anniversary
         instead, and decides what counts as eligible spend. Only fuel is published as earning nothing, so treat a
         near miss as too close to call. The value of a point (₹{b.point_value}) is not on the bank's page: change it

@@ -1,111 +1,177 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import Admin from './components/Admin'
 import Cards from './components/Cards'
 import ChangePassword from './components/ChangePassword'
 import DatabaseBanner from './components/DatabaseBanner'
 import Expense from './components/Expense'
-import Holdings from './components/Holdings'
+import FeedbackHost from './components/feedback'
 import HeroPeek from './components/HeroPeek'
-import Ledger from './components/Ledger'
-import MfAnalysis from './components/MfAnalysis'
-import { useAuth } from './auth'
+import Investments from './components/Investments'
+import { IconChevronDown, IconGear, IconKey, IconLock, IconSignOut, IconUser, Logo } from './components/icons'
 import LockedModule from './components/LockedModule'
 import Login from './components/Login'
+import Overview from './components/Overview'
+import Tooltips from './components/Tooltips'
+import { Skeleton } from './components/ui'
+import { useAuth } from './auth'
 import type { ModuleId } from './api'
-import { T } from './theme'
+import { NAVIGATE, navigate, param } from './nav'
+import { NAV_H, F, T } from './theme'
 import { subscribeTheme, themeVersion } from './themeStore'
+import { useNarrow } from './useNarrow'
 
-type Page = 'expense' | 'holdings' | 'mf' | 'ledger' | 'cards' | 'admin'
-// `module`: the module a page needs.
-const PAGES: { id: Page; label: string; module: ModuleId }[] = [
-  { id: 'expense', label: 'Expense', module: 'expense' },
-  { id: 'holdings', label: 'Holdings', module: 'holdings' },
-  { id: 'mf', label: 'MF Analysis', module: 'holdings' },
-  { id: 'ledger', label: 'Ledger', module: 'ledger' },
-  { id: 'cards', label: 'Cards', module: 'cards' },
+type Page = 'overview' | 'expense' | 'holdings' | 'cards' | 'admin'
+// `modules`: a page opens for anyone who has at least one of them (Overview shows whatever the person has).
+const PAGES: { id: Page; label: string; modules: ModuleId[] }[] = [
+  { id: 'overview', label: 'Overview', modules: [] },
+  { id: 'expense', label: 'Expense', modules: ['expense'] },
+  { id: 'holdings', label: 'Investments', modules: ['holdings', 'ledger'] },
+  { id: 'cards', label: 'Cards', modules: ['cards'] },
 ]
 
-/** The Dashboard page is gone: its Spending view is part of Expense, and Wealth and Asset Mix are Holdings tabs.
- *  A saved link to any of them lands in the new place. */
-function moveOldTabs() {
-  const u = new URL(location.href), tab = u.searchParams.get('tab')
-  if (u.searchParams.get('page') !== 'dashboard') return
-  if (tab === 'portfolio' || tab === 'exposure') {
+/** Older addresses still work. The Dashboard page became part of Expense and Investments; MF Analysis and Ledger
+ *  became tabs of Investments (their own tabs moved from ?tab= to ?view=). */
+function moveOldLinks() {
+  const u = new URL(location.href), p = u.searchParams.get('page'), tab = u.searchParams.get('tab')
+  if (p === 'dashboard') {
+    if (tab === 'portfolio' || tab === 'exposure') {
+      u.searchParams.set('page', 'holdings')
+      u.searchParams.set('tab', tab === 'portfolio' ? 'outlook' : 'allocation')
+    } else {
+      u.searchParams.set('page', 'expense')
+      u.searchParams.delete('tab')
+    }
+  } else if (p === 'mf' || p === 'ledger') {
     u.searchParams.set('page', 'holdings')
-    u.searchParams.set('tab', tab === 'portfolio' ? 'outlook' : 'allocation')
-  } else {
-    u.searchParams.set('page', 'expense')
-    u.searchParams.delete('tab')
-  }
+    u.searchParams.set('tab', p)
+    if (tab) u.searchParams.set('view', tab); else u.searchParams.delete('view')
+  } else return
   history.replaceState(null, '', u)
 }
 
-function initialPage(): Page {
-  moveOldTabs()
-  const p = new URLSearchParams(location.search).get('page')
-  return p === 'holdings' || p === 'mf' || p === 'ledger' || p === 'cards' || p === 'admin' ? p : 'expense'
+function pageFromUrl(): Page {
+  moveOldLinks()
+  const p = param('page')
+  return p === 'expense' || p === 'holdings' || p === 'cards' || p === 'admin' ? p : 'overview'
 }
 
 export default function App() {
   const { me, loading } = useAuth()
-  if (loading) return null
+  if (loading) return <Splash />
   if (!me) return <Login />
   return <Shell />
 }
 
+/** The frame of the app while the session is being checked, so the first paint is not a blank page. */
+function Splash() {
+  return (
+    <div style={{ minHeight: '100vh' }} role="status" aria-label="Loading">
+      <div style={{ height: NAV_H, display: 'flex', alignItems: 'center', gap: 14, padding: '0 20px', background: T.surface, borderBottom: `1px solid ${T.hairline}` }}>
+        <Logo /><Skeleton w={90} h={14} /><Skeleton w={70} h={14} /><Skeleton w={70} h={14} />
+      </div>
+      <div style={{ padding: 20, display: 'grid', gap: 14 }}>
+        <Skeleton w={200} h={24} />
+        <Skeleton h={90} /><Skeleton h={220} />
+      </div>
+    </div>
+  )
+}
+
 function Shell() {
   const { me, can, logout } = useAuth()
-  const [page, setPage] = useState<Page>(() => {
-    const p = initialPage()
-    if (new URLSearchParams(location.search).get('page')) return p
-    return PAGES.find(x => can(x.module))?.id ?? 'admin'   // no page in the URL: open the first module this person has
-  })
+  const [page, setPage] = useState<Page>(pageFromUrl)
+  const [visit, setVisit] = useState(0)   // bumps on Back / Forward, so the page re-reads its tab from the address
   const [pwOpen, setPwOpen] = useState(false)
+  const narrow = useNarrow(760)
   const themeKey = useSyncExternalStore(subscribeTheme, themeVersion)   // remount on a theme change so accent colours refresh
-  const go = (p: Page, tool?: string, tab?: string) => {
-    const url = new URL(location.href)
-    url.searchParams.set('page', p)
-    for (const [k, v] of [['tool', tool], ['tab', tab]] as const) { if (v) url.searchParams.set(k, v); else url.searchParams.delete(k) }
-    history.replaceState(null, '', url)
-    setPage(p)
-  }
+
+  useEffect(() => {
+    const onNavigate = () => { setPage(pageFromUrl()); window.scrollTo(0, 0) }
+    const onPop = () => { setPage(pageFromUrl()); setVisit(v => v + 1) }
+    window.addEventListener(NAVIGATE, onNavigate)
+    window.addEventListener('popstate', onPop)
+    return () => { window.removeEventListener(NAVIGATE, onNavigate); window.removeEventListener('popstate', onPop) }
+  }, [])
+
+  const go = (p: Page, tool?: string, tab?: string) => navigate(p, { tool, tab })
   const needed = PAGES.find(p => p.id === page)   // undefined for the admin page
+  const locked = (p: { modules: ModuleId[] }) => p.modules.length > 0 && !p.modules.some(can)
   return (
     <div key={themeKey} style={{ minHeight: '100vh' }}>
-      <nav style={{ position: 'sticky', top: 0, zIndex: 50, height: 48, display: 'flex', alignItems: 'center', gap: 6, padding: '0 20px', background: 'var(--nav-bg, var(--surface))', backdropFilter: 'var(--nav-blur, none)', WebkitBackdropFilter: 'var(--nav-blur, none)', borderBottom: `1px solid ${T.hairline}` }}>
-        <span className="brand" style={{ fontWeight: 700, fontSize: 15, marginRight: 22 }}>💰 SpendLens</span>
-        {PAGES.map(p => (
-          <button key={p.id} onClick={() => go(p.id)} style={{
-            height: 48, padding: '0 14px', background: 'none', border: 'none', cursor: 'pointer', fontSize: 13.5, fontWeight: 'var(--display-weight, 500)' as unknown as number, fontFamily: 'var(--font-display, inherit)',
-            color: page === p.id ? T.text : T.muted, borderBottom: `2px solid ${page === p.id ? T.accent : 'transparent'}`,
-          }}>{!can(p.module) && <span aria-label="locked" style={{ marginRight: 5, fontSize: 11 }}>🔒</span>}{p.label}</button>
-        ))}
-        <div style={{ flex: 1 }} />
-        <span style={{ color: T.muted, fontSize: 12, marginRight: 4 }} title={me?.email}>{me?.name || me?.email}</span>
-        <button onClick={() => setPwOpen(true)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: T.muted, fontSize: 12.5 }}>Change password</button>
-        <button onClick={() => logout()} style={{ background: 'none', border: 'none', cursor: 'pointer', color: T.muted, fontSize: 12.5, marginRight: 8 }}>Sign out</button>
-<button className="gear-btn" onClick={() => go('admin')} title="Admin & settings" aria-label="Admin" style={{
-          width: 40, height: 40, borderRadius: 10, border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+      <nav aria-label="Main" style={{ position: 'sticky', top: 0, zIndex: 50, height: NAV_H, display: 'flex', alignItems: 'center', gap: 4, padding: narrow ? '0 8px 0 12px' : '0 14px 0 20px', background: 'var(--nav-bg, var(--surface))', backdropFilter: 'var(--nav-blur, none)', WebkitBackdropFilter: 'var(--nav-blur, none)', borderBottom: `1px solid ${T.hairline}` }}>
+        <button type="button" className="brand plain" onClick={() => go('overview')} aria-label="SpendLens: overview"
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: 'none', background: 'none', color: T.text, cursor: 'pointer', fontWeight: 700, fontSize: F.md, padding: '6px 4px', marginRight: narrow ? 4 : 16, borderRadius: 8 }}>
+          <Logo />{!narrow && 'SpendLens'}
+        </button>
+        <div className="no-scrollbar" style={{ display: 'flex', alignItems: 'stretch', height: NAV_H, overflowX: 'auto', minWidth: 0, flex: 1 }}>
+          {PAGES.map(p => (
+            <button key={p.id} type="button" className="nav-link plain" aria-current={page === p.id ? 'page' : undefined} onClick={() => go(p.id)} style={{
+              display: 'inline-flex', alignItems: 'center', gap: 5, padding: narrow ? '0 10px' : '0 14px', background: 'none', border: 'none', cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0,
+              fontSize: F.md, fontWeight: 'var(--display-weight, 500)' as unknown as number, fontFamily: 'var(--font-display, inherit)',
+              color: page === p.id ? T.text : T.muted, boxShadow: `inset 0 -2px 0 ${page === p.id ? T.accent : 'transparent'}`,
+            }}>{locked(p) && <IconLock size={12} title="Not enabled for your account" />}{p.label}</button>
+          ))}
+        </div>
+        <UserMenu name={me?.name || me?.email || ''} email={me?.email ?? ''} compact={narrow} onPassword={() => setPwOpen(true)} onSignOut={() => logout()} />
+        <button type="button" className="gear-btn" onClick={() => go('admin')} title="Admin & settings" aria-label="Admin and settings" aria-current={page === 'admin' ? 'page' : undefined} style={{
+          position: 'relative', width: 38, height: 38, borderRadius: 10, border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
           color: page === 'admin' ? T.accent : T.muted, background: page === 'admin' ? T.surface2 : 'transparent',
         }}>
-          {!!me?.pending_requests && <span title={`${me.pending_requests} access request(s) waiting`} style={{ position: 'absolute', marginLeft: 18, marginTop: -16, minWidth: 16, height: 16, padding: '0 4px', borderRadius: 8, background: T.warn, color: '#000', fontSize: 10.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{me.pending_requests}</span>}
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="3.2" />
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-          </svg>
+          {!!me?.pending_requests && <span title={`${me.pending_requests} access request(s) waiting`} style={{ position: 'absolute', top: 1, right: 0, minWidth: 16, height: 16, padding: '0 4px', borderRadius: 8, background: T.warn, color: '#fff', fontSize: F.xs, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{me.pending_requests}</span>}
+          <IconGear size={22} />
         </button>
       </nav>
       <DatabaseBanner />
-      {needed && !can(needed.module) ? <LockedModule module={needed.module} /> : <>
-        {page === 'expense' && <Expense onNavigate={go} />}
-        {page === 'holdings' && <Holdings />}
-        {page === 'mf' && <MfAnalysis />}
-        {page === 'ledger' && <Ledger />}
-        {page === 'cards' && <Cards />}
-        {page === 'admin' && <Admin />}
-      </>}
+      <main key={visit}>
+        {needed && locked(needed) ? <LockedModule module={needed.modules[0]} /> : <>
+          {page === 'overview' && <Overview />}
+          {page === 'expense' && <Expense onNavigate={go} />}
+          {page === 'holdings' && <Investments />}
+          {page === 'cards' && <Cards />}
+          {page === 'admin' && <Admin />}
+        </>}
+      </main>
       <HeroPeek />
+      <FeedbackHost />
+      <Tooltips />
       {pwOpen && <ChangePassword onClose={() => setPwOpen(false)} />}
+    </div>
+  )
+}
+
+/** The signed-in person, top right: their name opens a small menu with Change password and Sign out. */
+function UserMenu({ name, email, compact, onPassword, onSignOut }: { name: string; email: string; compact: boolean; onPassword: () => void; onSignOut: () => void }) {
+  const [open, setOpen] = useState(false)
+  const wrap = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const away = (e: Event) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('pointerdown', away)
+    document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc) }
+  }, [open])
+  const pick = (f: () => void) => () => { setOpen(false); f() }
+  return (
+    <div ref={wrap} style={{ position: 'relative', flexShrink: 0 }}>
+      <button type="button" aria-haspopup="menu" aria-expanded={open} aria-label={`Account: ${name}`} onClick={() => setOpen(o => !o)} style={{
+        display: 'inline-flex', alignItems: 'center', gap: 7, height: 34, padding: compact ? '0 8px' : '0 8px 0 10px', borderRadius: 9, border: 'none', cursor: 'pointer',
+        background: open ? T.surface2 : 'transparent', color: T.muted, fontSize: F.sm, fontWeight: 500, maxWidth: 220,
+      }}>
+        <IconUser size={16} />
+        {!compact && <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>}
+        <IconChevronDown size={13} />
+      </button>
+      {open && (
+        <div role="menu" style={{ position: 'absolute', right: 0, top: 40, minWidth: 210, padding: 6, borderRadius: 10, background: T.surface, border: `1px solid ${T.border}`, boxShadow: '0 12px 32px var(--shadow)', zIndex: 60 }}>
+          <div style={{ padding: '6px 10px 8px', borderBottom: `1px solid ${T.hairline}`, marginBottom: 4 }}>
+            <div style={{ fontSize: F.sm, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</div>
+            {email && email !== name && <div style={{ fontSize: F.xs, color: T.muted, overflow: 'hidden', textOverflow: 'ellipsis' }}>{email}</div>}
+          </div>
+          <button type="button" role="menuitem" className="menu-item plain" onClick={pick(onPassword)}><IconKey size={15} /> Change password</button>
+          <button type="button" role="menuitem" className="menu-item plain" onClick={pick(onSignOut)}><IconSignOut size={15} /> Sign out</button>
+        </div>
+      )}
     </div>
   )
 }

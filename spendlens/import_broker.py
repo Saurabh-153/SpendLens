@@ -16,7 +16,6 @@ copied again before exiting). Stop the running backend first so the two don't wr
 import argparse
 import json
 import os
-import socket
 import sys
 from pathlib import Path
 
@@ -32,17 +31,12 @@ if __name__ == "__main__":
 import dividend_agent  # noqa: E402
 import equity as eq  # noqa: E402
 import equity_import as imp  # noqa: E402
+from cli import owner_of_import, require_backend_stopped  # noqa: E402
 from db import failover  # noqa: E402
 from db.engine import SessionLocal  # noqa: E402
-from db.models import EquityAudit, EquityEvent, User  # noqa: E402
+from db.models import EquityAudit, EquityEvent  # noqa: E402
 
 FILE_TYPES = (".xlsx", ".csv")
-
-
-def backend_running(port):
-    with socket.socket() as s:
-        s.settimeout(0.5)
-        return s.connect_ex(("127.0.0.1", port)) == 0
 
 
 def import_folder(session, folder, log=print):
@@ -99,19 +93,12 @@ def main(argv=None):
 
     if not Path(args.folder).is_dir():
         raise SystemExit(f"No folder {args.folder}")
-    if backend_running(args.port):
-        raise SystemExit(f"The backend is running on port {args.port}. Stop it first, then run this again.")
+    require_backend_stopped(args.port)
 
     failover.startup()
     try:
-        with SessionLocal() as s:
-            q = s.query(User).filter(User.email == args.email.strip().lower()) if args.email else \
-                s.query(User).filter(User.role == "admin").order_by(User.id)
-            user = q.first()
-            if user is None:
-                raise SystemExit(f"No user {args.email}" if args.email else "No admin user yet: start the app once first")
-            uid = user.id
-        print(f"Importing for {user.email}")
+        uid, email = owner_of_import(args.email)
+        print(f"Importing for {email}")
         with SessionLocal() as s:
             s.info["user_id"] = uid   # rows are stamped with this user and every query is scoped to them
             try:

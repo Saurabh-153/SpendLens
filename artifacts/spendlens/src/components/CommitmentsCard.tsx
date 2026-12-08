@@ -1,6 +1,6 @@
 import { useState, type PointerEvent } from 'react'
 import type { Commitments, RecurringPlan } from '../api'
-import { T, fmt } from '../theme'
+import { F, T, fmt } from '../theme'
 import { Card, label } from './ui'
 import {
   CardHead, Callout, Chip, KIND_COLOR, MON, Stat, Tip, TipRow, chipGroup, hairCursor, legend, niceTicks, spread, statGrid, useWidth,
@@ -24,11 +24,11 @@ export default function CommitmentsCard({ c, onEdit }: { c: Commitments; onEdit:
     return (
       <Card>
         <CardHead title="Small goals & yearly expenses" />
-        <div style={{ color: T.muted, fontSize: 13, lineHeight: 1.5 }}>
+        <div style={{ color: T.muted, fontSize: F.sm, lineHeight: 1.5 }}>
           Add small goals (a phone, a trip) or yearly expenses (school fees, the trip home, insurance) and they are planned here
           from one monthly set-aside, apart from the corpus. Recurring expenses can be linked to an expense category to compare planned with spent.
         </div>
-        <button onClick={onEdit} style={{ background: 'none', border: 'none', color: T.accent, cursor: 'pointer', fontSize: 13, padding: 0, marginTop: 10 }}>Add in Goals &amp; targets →</button>
+        <button onClick={onEdit} style={{ background: 'none', border: 'none', color: T.accent, cursor: 'pointer', fontSize: F.sm, padding: 0, marginTop: 10 }}>Add in Goals &amp; targets →</button>
       </Card>
     )
   }
@@ -82,12 +82,12 @@ export default function CommitmentsCard({ c, onEdit }: { c: Commitments; onEdit:
   }
   const rowStyle = (on: boolean) => ({
     display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) auto', gap: 10, alignItems: 'center', padding: '8px 10px', borderRadius: 8,
-    background: T.surface2, fontSize: 12.5, boxShadow: on ? `inset 0 0 0 1px ${T.text}` : 'none',
+    background: T.surface2, fontSize: F.sm, boxShadow: on ? `inset 0 0 0 1px ${T.text}` : 'none',
   })
   const icon = (name: string, color: string) => (
-    <span style={{ width: 26, height: 26, borderRadius: 7, display: 'grid', placeItems: 'center', fontSize: 11, fontWeight: 700, color: '#fff', background: color }}>{name.trim()[0]?.toUpperCase()}</span>
+    <span style={{ width: 26, height: 26, borderRadius: 7, display: 'grid', placeItems: 'center', fontSize: F.xs, fontWeight: 700, color: '#fff', background: color }}>{name.trim()[0]?.toUpperCase()}</span>
   )
-  const muted = { color: T.muted, fontSize: 11, fontVariantNumeric: 'tabular-nums' as const }
+  const muted = { color: T.muted, fontSize: F.xs, fontVariantNumeric: 'tabular-nums' as const }
 
   return (
     <Card>
@@ -213,7 +213,7 @@ export default function CommitmentsCard({ c, onEdit }: { c: Commitments; onEdit:
                     {icon(r.name, KIND_COLOR.recurring)}
                     <span style={{ minWidth: 0 }}>
                       <b style={{ fontWeight: 600 }}>{r.name}</b>
-                      {r.link && <span style={{ fontSize: 10.5, padding: '1px 6px', borderRadius: 4, border: `1px solid ${T.border}`, color: T.muted, marginLeft: 6 }}>{r.link}</span>}
+                      {r.link && <span style={{ fontSize: F.xs, padding: '1px 6px', borderRadius: 4, border: `1px solid ${T.border}`, color: T.muted, marginLeft: 6 }}>{r.link}</span>}
                       <br />
                       <span style={muted}>
                         {r.every_months === 12 ? `every ${MON[r.month - 1]}` : `every ${r.every_months} months`}

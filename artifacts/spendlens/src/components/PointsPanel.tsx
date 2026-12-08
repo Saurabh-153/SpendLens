@@ -1,8 +1,7 @@
-import { T, fmt, fmtFull } from '../theme'
-import { Card, label } from './ui'
+import { monthYY as monthLabel } from '../dates'
+import { F, T, fmt, fmtFull } from '../theme'
+import { Card, capsHead as th, cardTitle, label } from './ui'
 
-const th = { color: T.muted, fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0.6 } as const
-const monthLabel = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { month: 'short', year: '2-digit' })
 
 interface Props {
   p: {
@@ -18,36 +17,33 @@ export default function PointsPanel({ p, value }: Props) {
   const max = Math.max(...p.months.map(m => m.earned), 1)
   return (
     <Card style={{ padding: 20, marginBottom: 16 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 }}>
-        <span style={{ ...label, fontSize: 12.5, letterSpacing: 0.8 }}>Reward {p.unit}</span>
-        <span style={{ ...label, fontSize: 10.5, textTransform: 'none' }}>read from the statements</span>
-      </div>
+      {cardTitle(`Reward ${p.unit}`, 'read from the statements', { gap: 12 })}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 22 }}>
         <div>
           {p.balance != null && (
             <div style={{ marginBottom: 14 }}>
               <div style={{ ...label, marginBottom: 4 }}>Balance now</div>
-              <div style={{ fontFamily: 'var(--font-display, inherit)', fontSize: 24, fontWeight: 700 }}>{p.balance.toLocaleString('en-IN')} <span style={{ fontSize: 13, color: T.muted, fontWeight: 500 }}>{p.unit} · {fmtFull(Math.round(p.balance * value))}</span></div>
+              <div style={{ fontFamily: 'var(--font-display, inherit)', fontSize: F.xl, fontWeight: 700 }}>{p.balance.toLocaleString('en-IN')} <span style={{ fontSize: F.sm, color: T.muted, fontWeight: 500 }}>{p.unit} · {fmtFull(Math.round(p.balance * value))}</span></div>
               {p.redeem_at > 0 && (
-                <div style={{ fontSize: 12, color: short ? T.warn : T.positive, marginTop: 2 }}>
+                <div style={{ fontSize: F.sm, color: short ? T.warn : T.positive, marginTop: 2 }}>
                   {short ? `${short.toLocaleString('en-IN')} more to reach the ${p.redeem_at.toLocaleString('en-IN')} needed to redeem` : 'Enough to redeem'}
                 </div>
               )}
             </div>
           )}
-          <div style={{ fontSize: 12.5 }}>
+          <div style={{ fontSize: F.sm }}>
             <b>{p.earned.toLocaleString('en-IN')}</b> {p.unit} earned in total, worth <b>{fmtFull(Math.round(p.value))}</b> at ₹{value} each,
             which is {p.per_100.toFixed(1)} for every ₹100 spent.
           </div>
           {p.earned > p.on_lines && (
-            <div style={{ fontSize: 11.5, color: T.muted, marginTop: 6 }}>
+            <div style={{ fontSize: F.sm, color: T.muted, marginTop: 6 }}>
               {(p.earned - p.on_lines).toLocaleString('en-IN')} of those are bonus or adjustment points that the statements
               give in total but do not attach to a purchase.
             </div>
           )}
         </div>
         <div>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: F.sm }}>
             <thead>
               <tr style={th}>
                 <th style={{ textAlign: 'left', padding: '4px 0' }}>Statement</th>
@@ -69,7 +65,7 @@ export default function PointsPanel({ p, value }: Props) {
           </table>
         </div>
       </div>
-      <div style={{ fontSize: 11.5, color: T.muted, marginTop: 14, paddingTop: 12, borderTop: `1px solid ${T.hairline}` }}>
+      <div style={{ fontSize: F.sm, color: T.muted, marginTop: 14, paddingTop: 12, borderTop: `1px solid ${T.hairline}` }}>
         The {p.unit} are the bank's own figures. Their rupee value (₹{value} each) is the assumption: it is not on the statements.
       </div>
     </Card>

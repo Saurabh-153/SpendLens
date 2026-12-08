@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { PortfolioKpis } from '../api'
 import { colorOf } from '../exposure'
-import { T, fmt } from '../theme'
+import { F, T, fmt, pct1 } from '../theme'
 import { Card, label } from './ui'
 import { MON, spread, useWidth } from './chartKit'
 
@@ -19,19 +19,18 @@ const SPEED = [
   { key: 'fixed', name: 'Deposits', hint: 'breakable, with a penalty', color: '#f59e0b' },
   { key: 'locked', name: 'Locked', hint: 'provident funds', color: '#94a3b8' },
 ] as const
-const pct1 = (n: number) => `${n.toFixed(1)}%`
 const dmy = (s: string) => { const [y, m, d] = s.split('-').map(Number); return `${d} ${MON[m - 1]} ${y}` }
-const linkBtn = { background: 'none', border: 'none', color: T.accent, cursor: 'pointer', fontSize: 12, padding: 0, justifySelf: 'start' as const, textAlign: 'left' as const }
+const linkBtn = { background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer', fontSize: F.sm, padding: 0, justifySelf: 'start' as const, textAlign: 'left' as const }
 
 const head = (t: string, right?: ReactNode) => (
   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline', marginBottom: 12, flexWrap: 'wrap' }}>
-    <span style={{ ...label, fontSize: 12.5, letterSpacing: 0.8 }}>{t}</span>
-    {right && <span style={{ fontSize: 11, color: T.muted }}>{right}</span>}
+    <span style={{ ...label, fontSize: F.sm, letterSpacing: 0.8 }}>{t}</span>
+    {right && <span style={{ fontSize: F.xs, color: T.muted }}>{right}</span>}
   </div>
 )
 const subHead = (t: string, right?: ReactNode) => (
   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline', margin: '0 0 8px' }}>
-    <span style={{ ...label, color: T.text }}>{t}</span>{right && <span style={{ fontSize: 10.5, color: T.muted }}>{right}</span>}
+    <span style={{ ...label, color: T.text }}>{t}</span>{right && <span style={{ fontSize: F.xs, color: T.muted }}>{right}</span>}
   </div>
 )
 
@@ -40,10 +39,10 @@ function Check({ s, name, value, detail, fix }: { s: Status; name: string; value
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) auto', gap: '2px 9px', alignItems: 'baseline', padding: '8px 0', borderTop: `1px solid ${T.hairline}` }}>
       <span title={STATUS[s].text} style={{ width: 8, height: 8, borderRadius: '50%', background: STATUS[s].color, alignSelf: 'center' }} />
-      <span style={{ fontSize: 13 }}>{name}</span>
-      <span style={{ fontSize: 13.5, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: s === 'ok' ? T.text : STATUS[s].color }}>{value}</span>
-      {detail && <span style={{ gridColumn: '2 / 4', fontSize: 11.5, color: T.muted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={detail}>{detail}</span>}
-      {s !== 'ok' && <span style={{ gridColumn: '2 / 4', fontSize: 11.5, color: STATUS[s].color, lineHeight: 1.4 }}>{fix}</span>}
+      <span style={{ fontSize: F.sm }}>{name}</span>
+      <span style={{ fontSize: F.md, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: s === 'ok' ? T.text : STATUS[s].color }}>{value}</span>
+      {detail && <span style={{ gridColumn: '2 / 4', fontSize: F.sm, color: T.muted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={detail}>{detail}</span>}
+      {s !== 'ok' && <span style={{ gridColumn: '2 / 4', fontSize: F.sm, color: STATUS[s].color, lineHeight: 1.4 }}>{fix}</span>}
     </div>
   )
 }
@@ -55,7 +54,7 @@ function Ranked({ rows, limit }: { rows: { name: string; pct: number; value: num
     <div style={{ display: 'grid', gap: 7 }}>
       {rows.map(r => (
         <div key={r.name} title={`${r.name}: ${fmt(r.value)} (${pct1(r.pct)})`}
-          style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 42%) 1fr 42px', gap: 8, alignItems: 'center', fontSize: 12 }}>
+          style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 42%) 1fr 42px', gap: 8, alignItems: 'center', fontSize: F.sm }}>
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</span>
           <span style={{ position: 'relative', height: 7, borderRadius: 4, background: T.surface2 }}>
             <span style={{ position: 'absolute', inset: '0 auto 0 0', width: `${(r.pct / max) * 100}%`, borderRadius: 4, background: r.pct > limit ? T.warn : (r.color ?? T.accent) }} />
@@ -158,9 +157,9 @@ export default function RiskSide({ k }: { k: PortfolioKpis }) {
       </div>
       <div style={{ display: 'grid', gap: 5, marginTop: 9 }}>
         {SPEED.map(sp => (
-          <div key={sp.key} title={sp.hint} style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) auto', gap: 8, alignItems: 'center', fontSize: 12 }}>
+          <div key={sp.key} title={sp.hint} style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) auto', gap: 8, alignItems: 'center', fontSize: F.sm }}>
             <span style={{ width: 8, height: 8, borderRadius: 2, background: sp.color }} />
-            <span>{sp.name} <span style={{ color: T.muted, fontSize: 11 }}>· {sp.hint}</span></span>
+            <span>{sp.name} <span style={{ color: T.muted, fontSize: F.xs }}>· {sp.hint}</span></span>
             <span style={{ fontVariantNumeric: 'tabular-nums' }}>{fmt(liq[sp.key])} <span style={{ color: T.muted }}>{Math.round((liq[sp.key] / total) * 100)}%</span></span>
           </div>
         ))}
@@ -171,14 +170,14 @@ export default function RiskSide({ k }: { k: PortfolioKpis }) {
         <Ladder rows={ladder} />
         <div style={{ display: 'grid', gap: 5, marginTop: 4 }}>
           {matRows.map(m => (
-            <div key={`${m.name}${m.date}`} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 8, fontSize: 12 }}>
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={m.name}>{m.name}<br /><span style={{ color: T.muted, fontSize: 11 }}>{dmy(m.date)}{m.rate ? ` · ${m.rate}%` : ''}</span></span>
+            <div key={`${m.name}${m.date}`} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 8, fontSize: F.sm }}>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={m.name}>{m.name}<br /><span style={{ color: T.muted, fontSize: F.xs }}>{dmy(m.date)}{m.rate ? ` · ${m.rate}%` : ''}</span></span>
               <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>{fmt(m.value)}</span>
             </div>
           ))}
           {ladder.length > 3 && <button style={linkBtn} onClick={() => setAllMat(v => !v)}>{allMat ? 'Show fewer' : `Show all ${ladder.length}`}</button>}
         </div>
-      </> : <div style={{ fontSize: 12, color: T.muted }}>No deposits maturing in the next five years.</div>}
+      </> : <div style={{ fontSize: F.sm, color: T.muted }}>No deposits maturing in the next five years.</div>}
     </Card>
   </>
 }

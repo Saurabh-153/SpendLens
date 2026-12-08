@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { getHoldings, getMfAnalysis, mfReportPdfUrl, type MfAnalysisData, type MfAnomalyRow, type MfChange, type MfMove, type MfMoves, type MfPositionStatus, type MfReport, type MfTrends } from '../api'
 import { ANOMALY_RULES, METRIC, METRICS, SCORED, grade, scoreOf, type Grade, type MetricGroup } from '../mfMetrics'
 import { aggregateMoves, mergeFolios, sampleAnomalies, sampleCoverage, sampleFunds, sampleOverlap, sampleTrends, type Series } from '../mfSample'
-import { T, fmt } from '../theme'
-import { Tile } from './HoldingsKpis'
-import KpiSection, { LineItem } from './KpiSection'
-import { Card, label } from './ui'
+import { monthYear as monthName } from '../dates'
+import { F, T, fmt } from '../theme'
+import KpiSection, { LineItem, Spark, Tile } from './KpiSection'
+import { Card, label, LoadState, Seg, tabular, Tabs, td as plainTd, th } from './ui'
+import { param, setParams } from '../nav'
 
 /** MF Analysis: your mutual funds month by month from the AMC factsheets that Claude Code reads (`/mf-factsheets`).
  *  With factsheets imported, everything here is real; before that the fund list is your Holdings and the numbers are
@@ -17,18 +18,15 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'anomalies', label: 'Anomalies' }, { id: 'overlap', label: 'Overlap' }, { id: 'crosscheck', label: 'Morningstar check' },
   { id: 'parameters', label: 'Parameters' },
 ]
-const GRADE_COLOR: Record<Grade, string> = { good: T.positive, ok: T.warn, bad: T.negative }
-const SEV_COLOR = { high: T.negative, medium: T.warn, low: T.muted }
+const GRADE_COLOR: Record<Grade, string> = { get good() { return T.positive }, get ok() { return T.warn }, get bad() { return T.negative } }
+const SEV_COLOR = { get high() { return T.negative }, get medium() { return T.warn }, low: T.muted }
 const STATUS: Record<MfPositionStatus, { label: string; color: string }> = {
   new: { label: 'New position', color: T.positive }, added: { label: 'Added', color: T.positive },
   trimmed: { label: 'Trimmed', color: T.warn }, exited: { label: 'Exited', color: T.negative }, held: { label: 'Unchanged', color: T.muted },
 }
-const num = { fontVariantNumeric: 'tabular-nums' } as const
-const sub = { fontSize: 12, color: T.muted } as const
-const th: CSSProperties = { ...label, fontSize: 10.5, padding: '8px 10px', textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap', position: 'sticky', top: 0, background: T.surface }
-const td: CSSProperties = { padding: '6px 10px', fontSize: 12.5, textAlign: 'right', whiteSpace: 'nowrap', ...num }
+const sub = { fontSize: F.sm, color: T.muted } as const
+const td: CSSProperties = { ...plainTd, ...tabular }
 const tdl: CSSProperties = { ...td, textAlign: 'left' }
-const monthName = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
 const shortName = (s: string, n = 3) => s.split(' ').slice(0, n).join(' ')
 /** "Parag Parikh Flexi Cap Fund (Folio: 1)" -> "Parag Parikh Flexi Cap": the words that tell funds apart. */
 const fundLabel = (s: string) => s.replace(/\(.*?\)/g, ' ').replace(/\b(fund|direct|regular|plan|growth|option|idcw)\b/gi, ' ').replace(/\s+/g, ' ').trim() || s
@@ -71,7 +69,7 @@ function sampleView(held: { name: string; value: number }[]): View {
 }
 
 function urlTab(): Tab {
-  const t = new URLSearchParams(location.search).get('tab')
+  const t = param('view')
   return TABS.some(x => x.id === t) ? (t as Tab) : 'scorecard'
 }
 
@@ -87,36 +85,7 @@ function fmtMetric(key: string, v: number | null | undefined) {
 }
 const shares = (q: number | null) => (q == null ? '—' : q >= 1e7 ? `${(q / 1e7).toFixed(2)} cr` : q >= 1e5 ? `${(q / 1e5).toFixed(2)} L` : Math.round(q).toLocaleString('en-IN'))
 
-function Spark({ points, color = T.accent, h = 42 }: { points: number[]; color?: string; h?: number }) {
-  if (points.length < 2) return <div style={{ ...sub, height: h, display: 'flex', alignItems: 'center' }}>Needs two factsheets</div>
-  const W = 220
-  const lo = Math.min(...points), hi = Math.max(...points)
-  const x = (i: number) => (i / (points.length - 1)) * (W - 6) + 3
-  const y = (v: number) => 5 + (1 - (v - lo) / (hi - lo || 1)) * (h - 10)
-  const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p).toFixed(1)}`).join('')
-  return (
-    <svg viewBox={`0 0 ${W} ${h}`} preserveAspectRatio="none" role="img" style={{ display: 'block', width: '100%', height: h }}>
-      <path d={`${d}L${x(points.length - 1)},${h}L${x(0)},${h}Z`} fill={color} opacity="0.12" />
-      <path d={d} fill="none" stroke={color} strokeWidth="2" vectorEffect="non-scaling-stroke" />
-      <circle cx={x(points.length - 1)} cy={y(points[points.length - 1])} r="3" fill={color} />
-    </svg>
-  )
-}
-
-function Seg<V extends string>({ value, options, onChange }: { value: V; options: { id: V; label: string }[]; onChange: (v: V) => void }) {
-  return (
-    <div style={{ display: 'inline-flex', border: `1px solid ${T.hairline}`, borderRadius: 8, overflow: 'hidden', flexWrap: 'wrap' }}>
-      {options.map(o => (
-        <button key={o.id} onClick={() => onChange(o.id)} style={{
-          padding: '5px 11px', fontSize: 12.5, border: 'none', cursor: 'pointer',
-          background: value === o.id ? T.accent : 'transparent', color: value === o.id ? '#fff' : T.muted, fontWeight: value === o.id ? 600 : 400,
-        }}>{o.label}</button>
-      ))}
-    </div>
-  )
-}
-
-const select: CSSProperties = { padding: '6px 10px', borderRadius: 8, border: `1px solid ${T.border}`, background: T.surface, color: T.text, fontSize: 13, maxWidth: '100%' }
+const select: CSSProperties = { padding: '6px 10px', borderRadius: 8, border: `1px solid ${T.border}`, background: T.surface, color: T.text, fontSize: F.sm, maxWidth: '100%' }
 
 export default function MfAnalysis() {
   const [tab, setTabState] = useState<Tab>(urlTab)
@@ -130,34 +99,29 @@ export default function MfAnalysis() {
       .catch(e => { setError(e.message); setHeld([]) })
   }, [])
   const view = useMemo(() => (data?.has_data ? realView(data, showAll) : held ? sampleView(held) : null), [data, held, showAll])
-  const setTab = (t: Tab) => {
-    const u = new URL(location.href)
-    u.searchParams.set('tab', t)
-    history.replaceState(null, '', u)
-    setTabState(t)
-  }
-  if (!view) return <div style={{ padding: 20, color: error ? T.negative : T.muted }}>{error || 'Loading…'}</div>
+  const setTab = (t: Tab) => { setParams({ view: t }); setTabState(t) }
+  if (!view) return <LoadState error={error} />
   const others = data?.has_data ? data.funds.filter(f => !f.held).length : 0
 
   return (
     <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px 14px', flexWrap: 'wrap' }}>
-        <h1 style={{ fontSize: 20, fontWeight: 700 }}>MF Analysis</h1>
+        <h1 style={{ fontSize: F.lg, fontWeight: 700 }}>MF Analysis</h1>
         {view.real ? (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: T.muted, border: `1px solid ${T.border}`, background: T.surface, borderRadius: 999, padding: '4px 10px' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: F.sm, color: T.muted, border: `1px solid ${T.border}`, background: T.surface, borderRadius: 999, padding: '4px 10px' }}>
             <i style={{ width: 7, height: 7, borderRadius: '50%', background: T.positive }} />
             factsheets to {view.latestMonth ? monthName(view.latestMonth) : '—'} · {view.sources.length} files
           </span>
         ) : (
           <span title="The fund list is your Holdings; the numbers are sample data until factsheets are read"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: T.warn, border: `1px solid ${T.warn}66`, background: `${T.warn}14`, borderRadius: 999, padding: '4px 10px', fontWeight: 600 }}>
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: F.sm, color: T.warn, border: `1px solid ${T.warn}66`, background: `${T.warn}14`, borderRadius: 999, padding: '4px 10px', fontWeight: 600 }}>
             Preview · sample data
           </span>
         )}
         <div style={{ flex: 1 }} />
-        {error && <span style={{ color: T.negative, fontSize: 12 }}>{error}</span>}
+        {error && <span style={{ color: T.negative, fontSize: F.sm }}>{error}</span>}
         {others > 0 && (
-          <label style={{ fontSize: 12.5, color: T.muted, display: 'inline-flex', gap: 6, alignItems: 'center', cursor: 'pointer' }}>
+          <label style={{ fontSize: F.sm, color: T.muted, display: 'inline-flex', gap: 6, alignItems: 'center', cursor: 'pointer' }}>
             <input type="checkbox" checked={showAll} onChange={e => setShowAll(e.target.checked)} />
             also show {others} other funds in the factsheets
           </label>
@@ -175,16 +139,8 @@ export default function MfAnalysis() {
 
       <Kpis view={view} />
 
-      <div role="tablist" style={{ display: 'flex', gap: 4, borderBottom: `1px solid ${T.border}`, overflowX: 'auto' }}>
-        {TABS.map(t => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} style={{
-            border: 'none', background: 'transparent', padding: '10px 16px', fontSize: 14, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', marginBottom: -1,
-            color: tab === t.id ? T.text : T.muted, borderBottom: `2px solid ${tab === t.id ? T.accent : 'transparent'}`,
-          }}>
-            {t.label}{t.id === 'anomalies' && view.anomalies.length > 0 && <span style={{ marginLeft: 6, color: T.warn }}>{view.anomalies.length}</span>}
-          </button>
-        ))}
-      </div>
+      <Tabs value={tab} tabs={TABS} onChange={setTab}
+        badge={id => id === 'anomalies' && view.anomalies.length > 0 && <span style={{ marginLeft: 6, color: T.warn }}>{view.anomalies.length}</span>} />
 
       {tab === 'scorecard' && <Scorecard funds={view.funds} />}
       {tab === 'buying' && <Buying view={view} />}
@@ -219,7 +175,7 @@ function Kpis({ view }: { view: View }) {
     <KpiSection storageKey="spendlens.mfKpisCompact" label="Mutual funds" line={line}>
       <section aria-label="MF KPIs" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
         <Tile name="Funds tracked" value={funds.length}>
-          <div style={sub}>Worth <b style={{ color: T.text, ...num }}>{fmt(total)}</b> · each fund once, folios combined</div>
+          <div style={sub}>Worth <b style={{ color: T.text, ...tabular }}>{fmt(total)}</b> · each fund once, folios combined</div>
           <div style={sub}>{[...new Set(funds.map(f => f.category))].join(' · ')}</div>
         </Tile>
         <Tile name="Latest factsheet" value={view.latestMonth ? monthName(view.latestMonth) : '–'}>
@@ -229,16 +185,16 @@ function Kpis({ view }: { view: View }) {
           <div style={sub}>{ANOMALY_RULES.length} rules checked month over month</div>
         </Tile>
         <Tile name="Weighted expense ratio" value={`${ter.toFixed(2)}%`}>
-          <div style={sub}>About <b style={{ color: T.text, ...num }}>{fmt(total * ter / 100)}</b> a year in fees</div>
+          <div style={sub}>About <b style={{ color: T.text, ...tabular }}>{fmt(total * ter / 100)}</b> a year in fees</div>
         </Tile>
         {top && (
-          <Tile name="Most bought last month" value={<span style={{ fontSize: 20 }}>{top.stock}</span>}>
+          <Tile name="Most bought last month" value={<span style={{ fontSize: F.lg }}>{top.stock}</span>}>
             <div style={sub}>{top.buying.length} of your funds added it{top.new_in.length ? ` · new in ${top.new_in.length}` : ''}</div>
             <div style={sub}>{top.sector}</div>
           </Tile>
         )}
         {weakest && (
-          <Tile name="Weakest fund" value={<span style={{ color: T.negative }}>{weakest.score}<small style={{ fontSize: 14, color: T.muted, fontWeight: 600 }}> /100</small></span>}>
+          <Tile name="Weakest fund" value={<span style={{ color: T.negative }}>{weakest.score}<small style={{ fontSize: F.md, color: T.muted, fontWeight: 600 }}> /100</small></span>}>
             <div style={sub} title={weakest.name}>{weakest.name}</div>
             {overlapAvg != null && <div style={sub}>Average overlap between your funds {overlapAvg.toFixed(0)}%</div>}
           </Tile>
@@ -327,14 +283,14 @@ function ByFund({ funds }: { funds: ViewFund[] }) {
           {funds.map(x => <option key={x.name}>{x.name}</option>)}
         </select>
         <Seg value={p.id} onChange={setPid} options={ps.map(x => ({ id: x.id, label: x.label }))} />
-        <label style={{ fontSize: 12.5, color: T.muted, display: 'inline-flex', gap: 6, alignItems: 'center', cursor: 'pointer' }}>
+        <label style={{ fontSize: F.sm, color: T.muted, display: 'inline-flex', gap: 6, alignItems: 'center', cursor: 'pointer' }}>
           <input type="checkbox" checked={hideHeld} onChange={e => setHideHeld(e.target.checked)} /> hide unchanged
         </label>
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <span style={sub}>{monthName(c.from)} → {monthName(c.to)}:</span>
         {(Object.keys(STATUS) as MfPositionStatus[]).map(s => (
-          <span key={s} style={{ fontSize: 12.5, padding: '3px 10px', borderRadius: 999, border: `1px solid ${STATUS[s].color}55`, color: STATUS[s].color, background: `${STATUS[s].color}12` }}>
+          <span key={s} style={{ fontSize: F.sm, padding: '3px 10px', borderRadius: 999, border: `1px solid ${STATUS[s].color}55`, color: STATUS[s].color, background: `${STATUS[s].color}12` }}>
             {STATUS[s].label} <b>{c.counts[s]}</b>
           </span>
         ))}
@@ -377,13 +333,13 @@ function ByFund({ funds }: { funds: ViewFund[] }) {
           {sectorRows.map(([s, v]) => {
             const maxAbs = Math.max(...sectorRows.map(([, x]) => Math.abs(x)), 0.01)
             return (
-              <div key={s} style={{ display: 'grid', gridTemplateColumns: '90px 1fr 48px', gap: 8, alignItems: 'center', fontSize: 12, padding: '3px 0' }}>
+              <div key={s} style={{ display: 'grid', gridTemplateColumns: '90px 1fr 48px', gap: 8, alignItems: 'center', fontSize: F.sm, padding: '3px 0' }}>
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={s}>{s}</span>
                 <div style={{ height: 8, background: T.surface2, borderRadius: 4, position: 'relative' }}>
                   <div style={{ position: 'absolute', top: 0, bottom: 0, borderRadius: 4, background: v >= 0 ? T.positive : T.negative,
                     left: v >= 0 ? '50%' : `${50 - (Math.abs(v) / maxAbs) * 50}%`, width: `${(Math.abs(v) / maxAbs) * 50}%` }} />
                 </div>
-                <span style={{ textAlign: 'right', color: v >= 0 ? T.positive : T.negative, ...num }}>{v > 0 ? '+' : ''}{v.toFixed(2)}</span>
+                <span style={{ textAlign: 'right', color: v >= 0 ? T.positive : T.negative, ...tabular }}>{v > 0 ? '+' : ''}{v.toFixed(2)}</span>
               </div>
             )
           })}
@@ -478,13 +434,14 @@ function Trends({ funds }: { funds: ViewFund[] }) {
             <Card key={t.key} style={{ padding: '12px 14px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
                 <span style={label}>{t.label}</span>
-                {delta != null && <span style={{ fontSize: 12, color: Math.abs(delta) < 1e-9 ? T.muted : worse ? T.negative : T.positive, ...num }}>
+                {delta != null && <span style={{ fontSize: F.sm, color: Math.abs(delta) < 1e-9 ? T.muted : worse ? T.negative : T.positive, ...tabular }}>
                   {delta >= 0 ? '+' : ''}{t.key === 'aum' ? Math.round(delta).toLocaleString('en-IN') : delta.toFixed(2)}{t.unit} m/m
                 </span>}
               </div>
-              <div style={{ fontSize: 20, fontWeight: 700, margin: '2px 0 4px', ...num }}>{last == null ? '—' : show(last)}</div>
-              <Spark points={s.map(p => p.value)} color={worse ? T.warn : T.accent} />
-              {n > 1 && <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: T.muted, marginTop: 2 }}>
+              <div style={{ fontSize: F.lg, fontWeight: 700, margin: '2px 0 4px', ...tabular }}>{last == null ? '—' : show(last)}</div>
+              <Spark points={s.map(p => p.value)} color={worse ? T.warn : T.accent} h={42}
+                empty={<div style={{ ...sub, height: 42, display: 'flex', alignItems: 'center' }}>Needs two factsheets</div>} />
+              {n > 1 && <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: F.xs, color: T.muted, marginTop: 2 }}>
                 <span>{monthName(s[0].month)}</span><span>{monthName(s[n - 1].month)}</span>
               </div>}
             </Card>
@@ -499,22 +456,22 @@ function Anomalies({ list }: { list: MfAnomalyRow[] }) {
   return (
     <>
       <Card style={{ padding: 0 }}>
-        {list.length === 0 && <div style={{ padding: 14, fontSize: 13, color: T.positive }}>No anomalies in the latest factsheets.</div>}
+        {list.length === 0 && <div style={{ padding: 14, fontSize: F.sm, color: T.positive }}>No anomalies in the latest factsheets.</div>}
         {list.map((a, i) => (
           <div key={i} style={{ display: 'flex', gap: 10, padding: '10px 14px', borderTop: i ? `1px solid ${T.hairline}` : 'none', alignItems: 'flex-start', flexWrap: 'wrap' }}>
             <span style={{ width: 8, height: 8, borderRadius: 4, background: SEV_COLOR[a.severity], marginTop: 6, flexShrink: 0 }} />
             <div style={{ flex: 1, minWidth: 220 }}>
-              <div style={{ fontSize: 13 }}><b>{a.rule}</b> · {a.fund}</div>
-              <div style={{ fontSize: 12, color: T.muted, marginTop: 2 }}>{a.detail}</div>
+              <div style={{ fontSize: F.sm }}><b>{a.rule}</b> · {a.fund}</div>
+              <div style={{ fontSize: F.sm, color: T.muted, marginTop: 2 }}>{a.detail}</div>
             </div>
-            <span style={{ fontSize: 11.5, color: T.muted }}>{monthName(a.month)} · {a.severity}</span>
+            <span style={{ fontSize: F.sm, color: T.muted }}>{monthName(a.month)} · {a.severity}</span>
           </div>
         ))}
       </Card>
       <div style={{ ...label, marginTop: 4 }}>Rules checked every month</div>
       <Card style={{ padding: '6px 14px' }}>
         {ANOMALY_RULES.map(r => (
-          <div key={r.key} style={{ fontSize: 12.5, padding: '5px 0', borderBottom: `1px solid ${T.hairline}` }}>
+          <div key={r.key} style={{ fontSize: F.sm, padding: '5px 0', borderBottom: `1px solid ${T.hairline}` }}>
             <b>{r.label}</b> <span style={{ color: T.muted }}>· {r.why}</span>
           </div>
         ))}
@@ -560,7 +517,7 @@ function Overlap({ funds, pairs }: { funds: ViewFund[]; pairs: View['overlap'] }
       <div style={{ ...label, marginTop: 4 }}>Most overlapping pairs</div>
       <Card style={{ padding: '6px 14px' }}>
         {top.map(p => (
-          <div key={p.a + p.b} style={{ fontSize: 12.5, padding: '6px 0', borderBottom: `1px solid ${T.hairline}` }}>
+          <div key={p.a + p.b} style={{ fontSize: F.sm, padding: '6px 0', borderBottom: `1px solid ${T.hairline}` }}>
             <b style={{ color: heat(p.pct) }}>{p.pct}%{p.partial ? '*' : ''}</b> · {fundLabel(p.a)} ↔ {fundLabel(p.b)}{p.count != null && <span style={{ color: T.muted }}> · {p.count} stocks in common</span>}{p.shared.length > 0 && <span style={{ color: T.muted }}> · shared: {p.shared.join(', ')}</span>}
           </div>
         ))}
@@ -570,7 +527,7 @@ function Overlap({ funds, pairs }: { funds: ViewFund[]; pairs: View['overlap'] }
 }
 
 const dec = (x: number, d: number) => x.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d })
-const CHECK_COLOR = { ok: T.positive, differs: T.negative, info: T.muted, missing: T.warn } as const
+const CHECK_COLOR = { get ok() { return T.positive }, get differs() { return T.negative }, info: T.muted, get missing() { return T.warn } }
 const CHECK_LABEL = { ok: 'matches', differs: 'differs', info: 'different basis', missing: 'not in factsheet' } as const
 
 /** Morningstar fund reports (morningstarreport*.pdf, imported by import_mf.py) against the AMC's factsheet for the
@@ -583,7 +540,7 @@ function CrossCheck({ funds, real }: { funds: ViewFund[]; real: boolean }) {
   if (!real || !f) {
     return (
       <Card style={{ padding: '12px 16px' }}>
-        <div style={{ fontSize: 13, lineHeight: 1.6 }}>
+        <div style={{ fontSize: F.sm, lineHeight: 1.6 }}>
           No Morningstar reports yet. Save a fund's Morningstar report PDF (<code>morningstarreport….pdf</code>) into <code>fund_fact_sheet/</code> and run{' '}
           <code>import_mf.py fund_fact_sheet</code> (or <code>/mf-factsheets</code> in Claude Code). Each one is stored by fund and month and compared with that
           month's factsheet here; the PDF can then be deleted.
@@ -647,8 +604,8 @@ function CrossCheck({ funds, real }: { funds: ViewFund[]; real: boolean }) {
         <Card style={{ padding: '12px 16px' }}>
           <div style={{ ...label, marginBottom: 6 }}>Morningstar risk (3 years)</div>
           {Object.entries(r.risk).filter(([, x]) => x != null).map(([k, x]) => (
-            <div key={k} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, padding: '4px 0', borderTop: `1px solid ${T.hairline}` }}>
-              <span>{k.replace(/_/g, ' ')}</span><b style={num}>{dec(x as number, 2)}</b>
+            <div key={k} style={{ display: 'flex', justifyContent: 'space-between', fontSize: F.sm, padding: '4px 0', borderTop: `1px solid ${T.hairline}` }}>
+              <span>{k.replace(/_/g, ' ')}</span><b style={tabular}>{dec(x as number, 2)}</b>
             </div>
           ))}
           <div style={{ ...sub, marginTop: 6 }}>
@@ -660,8 +617,8 @@ function CrossCheck({ funds, real }: { funds: ViewFund[]; real: boolean }) {
         <Card style={{ padding: '12px 16px' }}>
           <div style={{ ...label, marginBottom: 6 }}>Morningstar top 10 ({dec(r.top10.reduce((a, h) => a + h.pct, 0), 1)}%)</div>
           {r.top10.map(h => (
-            <div key={h.name} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12.5, padding: '3px 0', borderTop: `1px solid ${T.hairline}` }}>
-              <span>{h.name}</span><span style={num}>{dec(h.pct, 2)}%</span>
+            <div key={h.name} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: F.sm, padding: '3px 0', borderTop: `1px solid ${T.hairline}` }}>
+              <span>{h.name}</span><span style={tabular}>{dec(h.pct, 2)}%</span>
             </div>
           ))}
         </Card>
@@ -670,7 +627,7 @@ function CrossCheck({ funds, real }: { funds: ViewFund[]; real: boolean }) {
         <Card style={{ padding: 0, overflow: 'hidden' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '10px 16px', borderBottom: `1px solid ${T.hairline}` }}>
             <div style={label}>Morningstar report · {monthName(r.month || r.report_date.slice(0, 7))} · {r.report_date}</div>
-            <a href={mfReportPdfUrl(r.id)} target="_blank" rel="noreferrer" style={{ fontSize: 12.5, color: T.accent }}>Open in new tab</a>
+            <a href={mfReportPdfUrl(r.id)} target="_blank" rel="noreferrer" style={{ fontSize: F.sm, color: T.accent }}>Open in new tab</a>
           </div>
           <iframe key={r.id} title={`Morningstar report ${r.report_date}`} src={mfReportPdfUrl(r.id)} style={{ width: '100%', height: '80vh', border: 0, display: 'block' }} />
         </Card>
@@ -686,17 +643,17 @@ function Parameters() {
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 12, alignItems: 'start' }}>
       {GROUPS.map(g => (
         <Card key={g} style={{ padding: '12px 16px' }}>
-          <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 6 }}>{g}</div>
+          <div style={{ fontSize: F.md, fontWeight: 700, marginBottom: 6 }}>{g}</div>
           {METRICS.filter(m => m.group === g).map(m => (
             <div key={m.key} style={{ padding: '7px 0', borderTop: `1px solid ${T.hairline}` }}>
-              <div style={{ fontSize: 13, fontWeight: 600 }}>
+              <div style={{ fontSize: F.sm, fontWeight: 600 }}>
                 {m.label}
-                <span style={{ fontWeight: 400, fontSize: 11, color: T.muted }}> · {m.better === 'high' ? 'higher is better' : 'lower is better'}
+                <span style={{ fontWeight: 400, fontSize: F.xs, color: T.muted }}> · {m.better === 'high' ? 'higher is better' : 'lower is better'}
                   {m.good != null && m.bad != null && ` · good ${fmtMetric(m.key, m.good)}, weak ${fmtMetric(m.key, m.bad)}`}
                   {' · '}{m.source === 'factsheet' ? 'from the factsheet' : 'computed from NAV history'}</span>
               </div>
-              <div style={{ fontSize: 12.5, marginTop: 2 }}>{m.what}</div>
-              <div style={{ fontSize: 12, color: T.muted, marginTop: 2 }}>{m.read}</div>
+              <div style={{ fontSize: F.sm, marginTop: 2 }}>{m.what}</div>
+              <div style={{ fontSize: F.sm, color: T.muted, marginTop: 2 }}>{m.read}</div>
             </div>
           ))}
         </Card>

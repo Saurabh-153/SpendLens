@@ -14,7 +14,7 @@ import json
 import math
 import re
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date
 
 from db.models import BrokerHolding, EquityAudit, EquityDividend, EquityEvent, EquitySecurity, EquityTrade
 from portfolio import xirr
@@ -40,6 +40,7 @@ EPS = 1e-6
 
 
 def fy_of(d):
+    """Indian financial year label for an ISO date: 2026-04-01 .. 2027-03-31 -> FY2026-27."""
     y = int(d[:4]) + (1 if int(d[5:7]) >= 4 else 0)
     return f"FY{y - 1}-{str(y)[2:]}"
 
@@ -611,18 +612,3 @@ def stock_dividends_in_fy(session, fy):
     rows = session.query(EquityDividend.amount).filter(EquityDividend.ex_date >= f"{y0}-04-01",
                                                        EquityDividend.ex_date <= f"{y0 + 1}-03-31")
     return sum(a for (a,) in rows)
-
-
-def held_between(pos, sym, start):
-    """Accounts that held `sym` at any point on or after `start` (iso)."""
-    out = []
-    for (a, s), p in pos.items():
-        if s != sym:
-            continue
-        if p.qty > EPS or any(d >= start and q > EPS for d, q in p.qty_steps) or p.qty_before(start) > EPS:
-            out.append(a)
-    return out
-
-
-def next_day(d):
-    return (date.fromisoformat(d) + timedelta(days=1)).isoformat()

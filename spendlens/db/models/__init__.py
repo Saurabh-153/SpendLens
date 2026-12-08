@@ -51,6 +51,10 @@ from .access import (  # noqa: F401
     ModuleGrant,
     AccessRequest,
 )
+from .telegram import (  # noqa: F401
+    TelegramInbox,
+    TelegramKeyword,
+)
 from .cards import (  # noqa: F401
     CardAccount,
     Card,

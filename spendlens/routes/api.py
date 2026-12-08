@@ -19,6 +19,7 @@ from .reminder_routes import router as reminders_router
 from .tracker_routes import router as trackers_router
 from .status_routes import router as status_router
 from .auth_routes import router as auth_router
+from .telegram_routes import router as telegram_router
 
 # auth.guard runs first on every route: sign-in, then the module (or admin) check for that URL.
 router = APIRouter(dependencies=[Depends(auth.guard)])
@@ -31,5 +32,6 @@ router.include_router(mf_router)
 router.include_router(reminders_router)
 router.include_router(trackers_router)
 router.include_router(status_router)
+router.include_router(telegram_router)
 
 __all__ = ["router", "refresh_and_snapshot"]

@@ -51,6 +51,8 @@ import re
 from collections import Counter
 from datetime import datetime
 
+from cards_text import money as _money
+
 START = re.compile(r"^\d{2}-[A-Z]{3}-\d{2}\s")
 # Page furniture repeated on every page, which must not be glued onto a transaction.
 NOISE = ("The category of service", "RegistrationNo", "REGISTERED OFFICE", "This is an authenticated",
@@ -76,10 +78,6 @@ def _date(s):
 
 def _d(s):
     return datetime.strptime(s, "%d/%m/%Y").date().isoformat()
-
-
-def _money(s):
-    return float(s.replace(",", ""))
 
 
 def _kind(desc):

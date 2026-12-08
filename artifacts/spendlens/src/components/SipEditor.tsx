@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { setHoldingSip, type SipSource } from '../api'
-import { T } from '../theme'
+import { F, T } from '../theme'
 import { btn, input, Modal } from './ui'
 
 /** Edit the amount and day of the SIPs behind one calendar entry. Saves through the Holdings SIP endpoint. */
@@ -34,22 +34,22 @@ export default function SipEditor({ title, sources, onClose, onSaved }: {
   return (
     <Modal title={`Edit ${title}`} onClose={onClose}>
       <form onSubmit={e => { e.preventDefault(); save() }}>
-        <div style={{ fontSize: 12, color: T.muted, lineHeight: 1.5, marginBottom: 12 }}>
+        <div style={{ fontSize: F.sm, color: T.muted, lineHeight: 1.5, marginBottom: 12 }}>
           Changes are saved to the Holdings page. Set an amount of 0 to stop a SIP; it then disappears from the calendar.
           SIPs you have hidden from reminders are managed in Settings › Reminders.
         </div>
         {rows.map((r, i) => (
           <div key={r.holding_id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 110px 70px', gap: 8, alignItems: 'end', marginBottom: 10 }}>
-            <div style={{ fontSize: 13, minWidth: 0, overflowWrap: 'anywhere', paddingBottom: 8 }}>{r.name}</div>
-            <label style={{ fontSize: 11.5, color: T.muted }}>Amount (₹)
+            <div style={{ fontSize: F.sm, minWidth: 0, overflowWrap: 'anywhere', paddingBottom: 8 }}>{r.name}</div>
+            <label style={{ fontSize: F.sm, color: T.muted }}>Amount (₹)
               <input style={{ ...input, marginTop: 3 }} type="number" min={0} step="any" autoFocus={i === 0} value={r.amount} onChange={e => patch(i, { amount: e.target.value })} />
             </label>
-            <label style={{ fontSize: 11.5, color: T.muted }}>Day
+            <label style={{ fontSize: F.sm, color: T.muted }}>Day
               <input style={{ ...input, marginTop: 3 }} type="number" min={1} max={31} value={r.day} onChange={e => patch(i, { day: e.target.value })} />
             </label>
           </div>
         ))}
-        {error && <div role="alert" style={{ color: T.negative, fontSize: 12.5, marginBottom: 10 }}>{error}</div>}
+        {error && <div role="alert" style={{ color: T.negative, fontSize: F.sm, marginBottom: 10 }}>{error}</div>}
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
           <button type="button" style={btn()} onClick={onClose}>Cancel</button>
           <button type="submit" style={{ ...btn(true), opacity: busy ? 0.6 : 1 }} disabled={busy}>Save</button>

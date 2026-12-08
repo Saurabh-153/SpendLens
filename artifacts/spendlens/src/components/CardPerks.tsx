@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { addPerk, deletePerk, getPerks, updatePerk, type Perk, type Perks } from '../api'
-import { T, fmt } from '../theme'
-import { btn, Field, input, label, smallBtn } from './ui'
+import { F, T, fmt } from '../theme'
+import { btn, Field, input, label, smallBtn, LoadState } from './ui'
+import { ask } from './feedback'
 
 const blank = { kind: 'other', title: '', detail: '', value_yr: '', source: '' }
 
@@ -19,7 +20,7 @@ export default function CardPerks({ cardId, editable = false }: { cardId: number
   const run = async (p: Promise<Perks>) => {
     try { setD(await p); setEdit(null); setError('') } catch (e) { setError((e as Error).message) }
   }
-  if (!d) return <div style={{ color: error ? T.negative : T.muted, fontSize: 12.5 }}>{error || 'Loading…'}</div>
+  if (!d) return <LoadState kind="lines" error={error} />
 
   const form = (id: number | 'new', f: typeof blank) => (
     <div style={{ background: T.surface2, borderRadius: 8, padding: 12, margin: '6px 0' }}>
@@ -46,20 +47,20 @@ export default function CardPerks({ cardId, editable = false }: { cardId: number
     edit?.id === p.id ? <div key={p.id}>{form(p.id, edit.f)}</div> : (
       <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '7px 0', borderTop: `1px solid ${T.border}` }}>
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 13.5, fontWeight: 600 }}>
+          <div style={{ fontSize: F.md, fontWeight: 600 }}>
             {p.title}
             {!p.checked && <span title="From published or built-in terms. Confirm it against your card's own terms."
-              style={{ marginLeft: 8, fontSize: 10, color: T.warn, border: `1px solid ${T.warn}`, borderRadius: 10, padding: '0 7px', fontWeight: 600 }}>TO CHECK</span>}
-            {p.value_yr > 0 && <span style={{ marginLeft: 8, fontSize: 11.5, color: T.positive, fontWeight: 500 }}>about {fmt(p.value_yr)} a year</span>}
+              style={{ marginLeft: 8, fontSize: F.xs, color: T.warn, border: `1px solid ${T.warn}`, borderRadius: 10, padding: '0 7px', fontWeight: 600 }}>TO CHECK</span>}
+            {p.value_yr > 0 && <span style={{ marginLeft: 8, fontSize: F.sm, color: T.positive, fontWeight: 500 }}>about {fmt(p.value_yr)} a year</span>}
           </div>
-          {p.detail && <div style={{ fontSize: 12.5, color: T.muted, marginTop: 2 }}>{p.detail}</div>}
-          {p.source && <div style={{ fontSize: 11, color: T.muted, opacity: 0.8, marginTop: 2 }}>{p.source}</div>}
+          {p.detail && <div style={{ fontSize: F.sm, color: T.muted, marginTop: 2 }}>{p.detail}</div>}
+          {p.source && <div style={{ fontSize: F.xs, color: T.muted, opacity: 0.8, marginTop: 2 }}>{p.source}</div>}
         </div>
         {editable && (
           <div style={{ display: 'flex', gap: 5, alignItems: 'flex-start', flexShrink: 0 }}>
             {!p.checked && <button style={smallBtn} onClick={() => run(updatePerk(p.id, { checked: true }))}>Mark checked</button>}
             <button style={smallBtn} onClick={() => setEdit({ id: p.id, f: { kind: p.kind, title: p.title, detail: p.detail, source: p.source, value_yr: p.value_yr ? String(p.value_yr) : '' } })}>Edit</button>
-            <button style={smallBtn} onClick={() => { if (confirm(`Remove "${p.title}" from this card's benefits?`)) run(deletePerk(p.id)) }}>Remove</button>
+            <button style={smallBtn} onClick={async () => { if (await ask(`Remove "${p.title}" from this card's benefits?`, { confirm: 'Remove' })) run(deletePerk(p.id)) }}>Remove</button>
           </div>
         )}
       </div>
@@ -69,17 +70,17 @@ export default function CardPerks({ cardId, editable = false }: { cardId: number
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 6 }}>
-        <span style={{ ...label, fontSize: 12.5, letterSpacing: 0.8 }}>Benefits</span>
-        <span style={{ fontSize: 11.5, color: T.muted }}>
+        <span style={{ ...label, fontSize: F.sm, letterSpacing: 0.8 }}>Benefits</span>
+        <span style={{ fontSize: F.sm, color: T.muted }}>
           {d.perks.length === 0 ? 'none written down yet' : <>{d.perks.length} written down{d.to_check > 0 && <> · <span style={{ color: T.warn }}>{d.to_check} to check</span></>}{d.value_yr > 0 && ` · about ${fmt(d.value_yr)} a year in perks`}</>}
         </span>
       </div>
-      {error && <div style={{ color: T.negative, fontSize: 12.5, marginBottom: 6 }}>{error}</div>}
+      {error && <div style={{ color: T.negative, fontSize: F.sm, marginBottom: 6 }}>{error}</div>}
       {d.kinds.map(k => {
         const items = d.perks.filter(p => p.kind === k.id)
         return items.length === 0 ? null : (
           <div key={k.id} style={{ marginTop: 10 }}>
-            <div style={{ ...label, fontSize: 10.5 }}>{k.label}</div>
+            <div style={{ ...label, fontSize: F.xs }}>{k.label}</div>
             {items.map(row)}
           </div>
         )
@@ -87,7 +88,7 @@ export default function CardPerks({ cardId, editable = false }: { cardId: number
       {editable && (edit?.id === 'new' ? form('new', edit.f) : (
         <button style={{ ...smallBtn, marginTop: 12 }} onClick={() => setEdit({ id: 'new', f: { ...blank } })}>+ Add a benefit</button>
       ))}
-      {!editable && d.perks.length === 0 && <div style={{ fontSize: 12.5, color: T.muted }}>Add this card's benefits in Admin → Cards.</div>}
+      {!editable && d.perks.length === 0 && <div style={{ fontSize: F.sm, color: T.muted }}>Add this card's benefits in Admin → Cards.</div>}
     </div>
   )
 }

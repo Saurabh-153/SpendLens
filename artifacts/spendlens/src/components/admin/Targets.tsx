@@ -4,7 +4,7 @@ import {
   type BudgetEntry, type Category, type TargetEntry,
 } from '../../api'
 import { currentMonth, monthLabel } from '../../months'
-import { T, fmtFull } from '../../theme'
+import { F, T, fmtFull } from '../../theme'
 import { AdminHeader, btn, Card, input, label } from '../ui'
 
 const budgetFor = (history: BudgetEntry[], month: string): BudgetEntry =>
@@ -91,7 +91,7 @@ export default function Targets() {
   }
 
   const th: React.CSSProperties = { ...label, padding: '10px 14px', textAlign: 'left', background: T.surface2 }
-  const td: React.CSSProperties = { padding: '6px 14px', fontSize: 13 }
+  const td: React.CSSProperties = { padding: '6px 14px', fontSize: F.sm }
 
   return (
     <div>
@@ -145,7 +145,7 @@ export default function Targets() {
             <div key={c.id} style={{ width: `${Math.max(0, (targets[c.id] ?? 0))}%`, background: c.color || T.accent, borderLeft: `1px solid ${T.surface}` }} title={`${c.name} ${targets[c.id]}%`} />
           ))}
         </div>
-        <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', fontSize: 12.5 }}>
+        <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', fontSize: F.sm }}>
           <span><span style={{ color: T.accent2 }}>●</span> Saving {r2(savingsPct)}% · {fmtFull(savings)}</span>
           <span><span style={{ color: T.accent }}>●</span> Expense target {sum}% · {fmtFull(Math.round((income * sum) / 100))}</span>
           <span style={{ fontWeight: 600, color: over ? T.negative : balanced ? T.positive : T.warn }}>
@@ -159,7 +159,7 @@ export default function Targets() {
       <Card style={{ padding: 0, overflow: 'hidden', marginBottom: 20 }}>
         <div style={{ padding: '14px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span style={label}>Category targets (% of income)</span>
-          <span style={{ fontSize: 12, color: T.muted }}>Expense target = {sum}% of salary</span>
+          <span style={{ fontSize: F.sm, color: T.muted }}>Expense target = {sum}% of salary</span>
         </div>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead><tr><th style={th}>Category</th><th style={{ ...th, textAlign: 'right', width: 130 }}>Target %</th><th style={{ ...th, textAlign: 'right', width: 160 }}>₹ / month</th></tr></thead>
@@ -167,7 +167,7 @@ export default function Targets() {
             {cats.map(c => (
               <tr key={c.id} style={{ borderTop: `1px solid ${T.hairline}` }}>
                 <td style={td}>
-                  <span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 3, background: c.color || T.accent, marginRight: 9 }} />{c.icon} {c.name}{c.id === balId && <span style={{ color: T.muted, fontSize: 11 }} title="Absorbs changes made to other targets or to saving"> · balancing</span>}
+                  <span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 3, background: c.color || T.accent, marginRight: 9 }} />{c.icon} {c.name}{c.id === balId && <span style={{ color: T.muted, fontSize: F.xs }} title="Absorbs changes made to other targets or to saving"> · balancing</span>}
                 </td>
                 <td style={{ ...td, textAlign: 'right' }}>
                   <input style={{ ...input, width: 90, textAlign: 'right', borderColor: targets[c.id] !== orig?.targets[c.id] ? T.accent : T.border }} type="number" min={0} max={100} step={0.1}
@@ -192,28 +192,28 @@ export default function Targets() {
           {saving ? 'Saving…' : `Save from ${monthLabel(month)}`}
         </button>
         <button style={btn()} disabled={!dirty || saving} onClick={load}>Reset</button>
-        {over && <span style={{ fontSize: 12.5, color: T.negative }}>Can't save: targets + saving exceed salary by {fmtFull(Math.round((income * -unallocated) / 100))}. Lower a target or the saving, or pick a balancing category.</span>}
-        {msg && <span style={{ fontSize: 12.5, color: msg.error ? T.negative : T.positive }}>{msg.text}</span>}
+        {over && <span style={{ fontSize: F.sm, color: T.negative }}>Can't save: targets + saving exceed salary by {fmtFull(Math.round((income * -unallocated) / 100))}. Lower a target or the saving, or pick a balancing category.</span>}
+        {msg && <span style={{ fontSize: F.sm, color: msg.error ? T.negative : T.positive }}>{msg.text}</span>}
       </div>
 
       <Card>
         <div style={{ ...label, marginBottom: 12 }}>Change history</div>
-        <div style={{ fontSize: 12.5, color: T.muted, marginBottom: 8 }}>Salary &amp; saving</div>
+        <div style={{ fontSize: F.sm, color: T.muted, marginBottom: 8 }}>Salary &amp; saving</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 18 }}>
           {history.map(h => (
-            <span key={h.from_month} style={{ fontSize: 12, background: T.surface2, border: `1px solid ${T.border}`, borderRadius: 6, padding: '4px 9px' }}>
+            <span key={h.from_month} style={{ fontSize: F.sm, background: T.surface2, border: `1px solid ${T.border}`, borderRadius: 6, padding: '4px 9px' }}>
               {h.from_month === '0000-00' ? 'Initially' : `From ${monthLabel(h.from_month)}`}: {fmtFull(h.income)} · 
             </span>
           ))}
         </div>
-        <div style={{ fontSize: 12.5, color: T.muted, marginBottom: 8 }}>Category target</div>
+        <div style={{ fontSize: F.sm, color: T.muted, marginBottom: 8 }}>Category target</div>
         <select style={{ ...input, width: 'auto', marginBottom: 10 }} value={histCat ?? ''} onChange={e => setHistCat(e.target.value ? Number(e.target.value) : null)}>
           <option value="">Choose category…</option>
           {cats.map(c => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
         </select>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {histRows.map(r => (
-            <span key={r.from_month} style={{ fontSize: 12, background: T.surface2, border: `1px solid ${T.border}`, borderRadius: 6, padding: '4px 9px' }}>
+            <span key={r.from_month} style={{ fontSize: F.sm, background: T.surface2, border: `1px solid ${T.border}`, borderRadius: 6, padding: '4px 9px' }}>
               {r.from_month === '0000-00' ? 'Initially' : `From ${monthLabel(r.from_month)}`}: {r.target_pct}%
             </span>
           ))}

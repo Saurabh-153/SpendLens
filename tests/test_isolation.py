@@ -58,6 +58,20 @@ def test_a_body_cannot_name_another_users_id(pair):
     assert not any(x.get("amount") == 7 for x in (lambda r: r if isinstance(r, list) else r.get("expenses", []))(b.get(f"{API}/expenses", params={"month": "2021-05"}).json()))
 
 
+def test_expense_search_and_export_are_private(pair):
+    """The search joins categories and sub-categories; neither it nor the CSV may reach another user's rows."""
+    a, ua, b, ub = pair
+    word = f"zzsecret{next(_n)}"
+    cat = a.post(f"{API}/categories", json={"name": f"ZZ {word} cat", "start_month": "2020-01"}).json()
+    a.post(f"{API}/expenses", json={"category_id": cat["id"], "date": "2021-07-07", "amount": 918273, "note": f"{word} note"})
+    assert a.get(f"{API}/expenses/search", params={"q": word}).json()["count"] == 1
+    for params in ({"q": word}, {"q": "918273"}, {"category_id": cat["id"]}, {"from": "2021-07-07", "to": "2021-07-07"}):
+        found = b.get(f"{API}/expenses/search", params=params).json()
+        assert found["count"] == 0 and found["results"] == [] and found["total"] == 0, params
+        assert word not in b.get(f"{API}/expenses/export", params=params).text
+    assert word in a.get(f"{API}/expenses/export", params={"q": word}).text
+
+
 def test_holdings_and_portfolio_are_private(pair):
     a, ua, b, ub = pair
     h = a.post(f"{API}/holdings", json={"name": f"ZZ Fund {next(_n)}", "asset_type": "EQ", "qty": 10, "buy_price": 100, "cmp": 120}).json()
@@ -194,3 +208,28 @@ def test_mf_reports_are_private(pair):
     rid = got[0]["reports"][0]["id"]
     assert a.get(f"{API}/mf/reports/{rid}/pdf").status_code == 200
     assert b.get(f"{API}/mf/reports/{rid}/pdf").status_code == 404   # the other user can't fetch it by id
+
+
+def test_telegram_inbox_and_keywords_are_private(pair):
+    """telegram_inbox / telegram_keywords: the bot writes them for one user; another user's session sees none of it,
+    and the screen that lists them is admin-only."""
+    from db.engine import SessionLocal
+    from db.models import TelegramInbox, TelegramKeyword
+    a, ua, b, ub = pair
+    n = next(_n)
+    cat = a.post(f"{API}/categories", json={"name": f"ZZ tg {n}", "start_month": "2020-01"}).json()
+    s = SessionLocal()
+    s.info["user_id"] = ua["id"]
+    s.add(TelegramInbox(update_id=9_100_000 + n, chat_id=1, sent_at="2021-01-01 10:00:00", text=f"5 zztg{n}", status="needs_category"))
+    s.add(TelegramKeyword(keyword=f"zztg{n}", category_id=cat["id"]))
+    s.commit()
+    s.close()
+    s = SessionLocal()
+    s.info["user_id"] = ub["id"]
+    try:
+        assert s.query(TelegramInbox).filter(TelegramInbox.update_id == 9_100_000 + n).count() == 0
+        assert s.query(TelegramKeyword).filter(TelegramKeyword.keyword == f"zztg{n}").count() == 0
+    finally:
+        s.close()
+    for client in (a, b):   # neither is an admin
+        assert client.get(f"{API}/telegram/inbox").status_code == 403

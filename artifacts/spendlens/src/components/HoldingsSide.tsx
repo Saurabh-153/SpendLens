@@ -1,21 +1,21 @@
 import { useMemo, type ReactNode } from 'react'
 import type { Holding } from '../api'
 import { displayName } from '../names'
-import { T, pnlColor } from '../theme'
+import { F, T, pnlColor } from '../theme'
 import { pct } from './holdingColumns'
 import { card } from './ui'
 
 function Side({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
     <section style={{ ...card, padding: '14px 16px' }}>
-      <h2 style={{ fontSize: 15, marginBottom: 2 }}>{title}</h2>
-      <p style={{ color: T.muted, fontSize: 12.5, margin: '2px 0 8px', lineHeight: 1.5 }}>{hint}</p>
+      <h2 style={{ fontSize: F.md, marginBottom: 2 }}>{title}</h2>
+      <p style={{ color: T.muted, fontSize: F.sm, margin: '2px 0 8px', lineHeight: 1.5 }}>{hint}</p>
       {children}
     </section>
   )
 }
 
-const line = (i: number) => ({ display: 'flex', gap: 10, alignItems: 'baseline', padding: '7px 0', borderTop: i ? `1px solid ${T.hairline}` : undefined, fontSize: 13 }) as const
+const line = (i: number) => ({ display: 'flex', gap: 10, alignItems: 'baseline', padding: '7px 0', borderTop: i ? `1px solid ${T.hairline}` : undefined, fontSize: F.sm }) as const
 
 /** The column beside the Holdings table: what to act on, who moved most, and how spread out the money is. */
 export default function HoldingsSide({ holdings, total, notes }: { holdings: Holding[]; total: number; notes: string[] }) {
@@ -41,7 +41,7 @@ export default function HoldingsSide({ holdings, total, notes }: { holdings: Hol
     </div>
   )
   const kv = (name: string, value: string) => (
-    <div key={name} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '4px 0', fontSize: 13 }}>
+    <div key={name} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '4px 0', fontSize: F.sm }}>
       <span style={{ color: T.muted }}>{name}</span><b style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{value}</b>
     </div>
   )

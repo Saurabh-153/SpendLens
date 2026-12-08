@@ -25,6 +25,8 @@ an international spend.
 import re
 from datetime import datetime
 
+from cards_text import long_date as _long_date, money as _money
+
 DATE = re.compile(r"^\d{2}/\d{2}/\d{4}$")
 MONEY = re.compile(r"^[\d,]+\.\d{2}$")
 AMT_DC = re.compile(r"^([\d,]+\.\d{2})\s*(DR|CR)$")
@@ -44,16 +46,8 @@ def detect(text):
     return ("bobcard" in low or "bob-rupay" in low) and bool(PERIOD.search(text))
 
 
-def _money(s):
-    return float(s.replace(",", ""))
-
-
 def _iso(d):
     return datetime.strptime(d, "%d/%m/%Y").date().isoformat()
-
-
-def _long_date(s):
-    return datetime.strptime(s.replace(",", ""), "%d %b %Y").date().isoformat()
 
 
 def _fields(text):

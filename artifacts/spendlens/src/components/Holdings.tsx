@@ -1,29 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { createHolding, deleteHolding, getExposure, getHoldingColumns, getHoldingGroups, getHoldings, getPortfolioKpis, portfolioCsvUrl, refreshPrices, updateHolding, type ColumnLayout, type ExposureData, type PortfolioKpis, type Holding, type HoldingGroup, type HoldingInput } from '../api'
-import { HOLDING_TYPES, T, fmtFull, pnlColor, signed } from '../theme'
+import { createHolding, deleteHolding, getExposure, getHoldingColumns, getHoldingGroups, getHoldings, getPortfolioKpis, portfolioCsvUrl, refreshPrices, updateHolding, type ColumnLayout, type ExposureData, type PortfolioKpis, type Holding, type HoldingGroup } from '../api'
+import { F, T, fmtFull } from '../theme'
 import { displayName } from '../names'
-import { layoutColumns, monthYear, tagsOf, td, type SortKey } from './holdingColumns'
-import { btn, card, Field, input, Modal } from './ui'
+import { monthYear } from '../dates'
+import { layoutColumns, tagsOf, td, type SortKey } from './holdingColumns'
+import { btn, card, input, Modal } from './ui'
 import { paletteAt } from '../cardColors'
 import HoldingsKpis, { Allocation } from './HoldingsKpis'
 import AllocationTab from './AllocationTab'
 import OutlookTab from './OutlookTab'
 import { useNarrow } from '../useNarrow'
 import HoldingsSide from './HoldingsSide'
-
-// MF / FD / PF / cash are entered as amounts (stored as qty 1 × amounts); EQ and gold as quantity × price.
-const DIRECT = ['MF', 'FD', 'PF', 'CASH']
-const OTHER = 'Others'
+import HoldingDialog, { OTHER } from './HoldingDialog'
 
 const grpOf = (h: Holding) => h.grp || OTHER
 
-type Tab = 'portfolio' | 'allocation' | 'outlook'
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'portfolio', label: 'Holdings & Returns' }, { id: 'allocation', label: 'Asset Mix & Rebalancing' }, { id: 'outlook', label: 'Goals & Forecast' },
-]
-const tabFromUrl = (): Tab => { const t = new URLSearchParams(location.search).get('tab'); return t === 'allocation' || t === 'outlook' ? t : 'portfolio' }
+export type HoldingsTab = 'portfolio' | 'allocation' | 'outlook'
 
-export default function Holdings() {
+export default function Holdings({ tab }: { tab: HoldingsTab }) {
   const [holdings, setHoldings] = useState<Holding[]>([])
   const [error, setError] = useState('')
   const [group, setGroup] = useState('ALL')
@@ -38,7 +32,6 @@ export default function Holdings() {
   const [kpis, setKpis] = useState<PortfolioKpis | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [ex, setEx] = useState<ExposureData | null>(null)
-  const [tab, setTab] = useState<Tab>(tabFromUrl)
   const narrow = useNarrow()
   const stacked = useNarrow(1040)   // the side column drops below the table on small screens
 
@@ -49,12 +42,6 @@ export default function Holdings() {
   }, [])
   // the KPI call also applies due SIPs and stores today's snapshot, so it follows the holdings rather than running on its own
   useEffect(() => { getPortfolioKpis().then(setKpis).catch(() => {}); getExposure().then(setEx).catch(() => {}) }, [holdings])
-  const pickTab = (t: Tab) => {
-    const u = new URL(location.href)
-    if (t === 'portfolio') u.searchParams.delete('tab'); else u.searchParams.set('tab', t)
-    history.replaceState(null, '', u)
-    setTab(t)
-  }
   useEffect(load, [load])
   const run = (p: Promise<unknown>) => p.then(load).catch(e => setError(e.message))
 
@@ -113,7 +100,7 @@ export default function Holdings() {
   const allOpen = open !== null && open.size === groups.length
   const setSortKey = (key: SortKey) => setSort(s => (s.key === key ? { key, dir: (-s.dir) as 1 | -1 } : { key, dir: key === 'name' ? 1 : -1 }))
 
-  const thStyle: React.CSSProperties = { padding: '10px 14px', fontSize: 11, fontWeight: 600, letterSpacing: 0.6, textTransform: 'uppercase', textAlign: 'right', whiteSpace: 'nowrap', userSelect: 'none' }
+  const thStyle: React.CSSProperties = { padding: '10px 14px', fontSize: F.xs, fontWeight: 600, letterSpacing: 0.6, textTransform: 'uppercase', textAlign: 'right', whiteSpace: 'nowrap', userSelect: 'none' }
   const arrow = (k?: SortKey) => (k && sort.key === k ? (sort.dir === 1 ? ' ↑' : ' ↓') : '')
   const allRows = visibleGroups.flatMap(g => g.rows)
   // a group leaves a column empty; when every group on screen does, the column goes too
@@ -123,15 +110,15 @@ export default function Holdings() {
   return (
     <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: 'flex', gap: '8px 14px', alignItems: 'center', flexWrap: 'wrap' }}>
-        <h1 style={{ fontSize: 20, fontWeight: 700 }}>Holdings</h1>
+        <h1 style={{ fontSize: F.lg, fontWeight: 700 }}>Holdings</h1>
         {kpis && kpis.prices.auto_count > 0 && (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: T.muted, border: `1px solid ${T.border}`, background: T.surface, borderRadius: 999, padding: '4px 10px' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: F.sm, color: T.muted, border: `1px solid ${T.border}`, background: T.surface, borderRadius: 999, padding: '4px 10px' }}>
             <i style={{ width: 7, height: 7, borderRadius: '50%', background: T.positive }} />
             {kpis.prices.auto_count} holdings priced daily{kpis.prices.last_ok ? ` · updated ${new Date(kpis.prices.last_ok).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : ''}
           </span>
         )}
         <div style={{ flex: 1 }} />
-        {error && <span style={{ color: T.negative, fontSize: 12 }}>{error}</span>}
+        {error && <span style={{ color: T.negative, fontSize: F.sm }}>{error}</span>}
         <button style={{ ...btn(), opacity: refreshing ? 0.6 : 1 }} disabled={refreshing}
           onClick={() => { setRefreshing(true); refreshPrices().then(load).catch(e => setError(e.message)).finally(() => setRefreshing(false)) }}>{refreshing ? 'Refreshing…' : 'Refresh prices'}</button>
         <a href={portfolioCsvUrl} style={{ ...btn(), textDecoration: 'none' }}>↓ CSV</a>
@@ -139,15 +126,6 @@ export default function Holdings() {
       </div>
 
       <HoldingsKpis k={kpis} ex={ex} holdings={holdings} totals={totals} />
-
-      <div role="tablist" style={{ display: 'flex', gap: 4, borderBottom: `1px solid ${T.border}`, overflowX: 'auto' }}>
-        {TABS.map(t => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => pickTab(t.id)} style={{
-            border: 'none', background: 'transparent', padding: '10px 16px', fontSize: 14, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', marginBottom: -1,
-            color: tab === t.id ? T.text : T.muted, borderBottom: `2px solid ${tab === t.id ? T.accent : 'transparent'}`,
-          }}>{t.label}</button>
-        ))}
-      </div>
 
       {tab === 'allocation' && <AllocationTab k={kpis} />}
       {tab === 'outlook' && <OutlookTab k={kpis} />}
@@ -165,12 +143,12 @@ export default function Holdings() {
           const color = paletteAt(Math.max(groupNames.indexOf(name), 0) + (groupNames.includes(name) ? 0 : groups.findIndex(g => g.name === name) + groupNames.length))
           return (
             <button key={name} onClick={() => setGroup(name)} style={{
-              display: 'inline-flex', alignItems: 'center', gap: 8, padding: '7px 8px 7px 14px', borderRadius: 10, fontSize: 13, fontWeight: 600, cursor: 'pointer', border: 'none',
+              display: 'inline-flex', alignItems: 'center', gap: 8, padding: '7px 8px 7px 14px', borderRadius: 10, fontSize: F.sm, fontWeight: 600, cursor: 'pointer', border: 'none',
               background: active ? T.accent : T.surface2, color: active ? '#fff' : T.text,
             }}>
               {name !== 'ALL' && <i style={{ width: 9, height: 9, borderRadius: '50%', background: active ? '#fff' : color }} />}
               {name === 'ALL' ? 'All' : name}
-              <span style={{ minWidth: 22, textAlign: 'center', padding: '1px 7px', borderRadius: 7, fontSize: 11.5, fontWeight: 600, background: active ? 'rgba(255,255,255,.22)' : T.border, color: active ? '#fff' : T.muted }}>{n}</span>
+              <span style={{ minWidth: 22, textAlign: 'center', padding: '1px 7px', borderRadius: 7, fontSize: F.sm, fontWeight: 600, background: active ? 'rgba(255,255,255,.22)' : T.border, color: active ? '#fff' : T.muted }}>{n}</span>
             </button>
           )
         })}
@@ -235,7 +213,7 @@ export default function Holdings() {
       )}
       {deleting && (
         <Modal title="Delete holding?" onClose={() => setDeleting(null)}>
-          <p style={{ fontSize: 13, color: T.muted, marginBottom: 16 }}>
+          <p style={{ fontSize: F.sm, color: T.muted, marginBottom: 16 }}>
             Remove <b style={{ color: T.text }}>{displayName(deleting).name}</b> ({fmtFull(deleting.present)}) from your portfolio? This cannot be undone.
           </p>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
@@ -246,179 +224,5 @@ export default function Holdings() {
         </Modal>
       )}
     </div>
-  )
-}
-
-function HoldingDialog({ holding, groups, allTags, onClose, onSave, onDelete }: {
-  holding: Holding | null; groups: string[]; allTags: string[]; onClose: () => void; onSave: (h: HoldingInput) => void; onDelete?: () => void
-}) {
-  const [name, setName] = useState(holding?.name ?? '')
-  const [ticker, setTicker] = useState(holding?.ticker ?? '')
-  const [sector, setSector] = useState(holding?.sector ?? '')
-  const [grp, setGrp] = useState(holding?.grp ?? '')
-  const [type, setType] = useState(holding?.asset_type ?? 'EQ')
-  const [notes, setNotes] = useState(holding?.notes ?? '')
-  const [tags, setTags] = useState(holding?.tags ?? '')
-  const [exposure, setExposure] = useState(holding?.exposure === 'Cash' ? 'Debt' : holding?.exposure ?? '')
-  const [sip, setSip] = useState(holding?.sip_amount ? String(holding.sip_amount) : '')
-  const [sipDay, setSipDay] = useState(holding?.sip_day ? String(holding.sip_day) : '')
-  const [maturity, setMaturity] = useState(holding?.maturity ?? '')
-  const [rate, setRate] = useState(holding?.rate ? String(holding.rate) : '')
-  const [startDate, setStartDate] = useState(holding?.start_date ?? '')
-  const [comp, setComp] = useState(holding?.compounding || 'Q')
-  const [manual, setManual] = useState(!!holding?.manual)
-  const [credits, setCredits] = useState(holding?.credits ?? '')
-  const [rd, setRd] = useState(!!holding?.rd)
-  const [fixedOpen, setFixedOpen] = useState(false)
-  const direct = DIRECT.includes(type)
-  const cash = type === 'CASH'
-  const [qty, setQty] = useState(String(holding?.qty ?? ''))
-  // For priced types these are per-unit prices; for direct types they are invested / present totals.
-  const [a, setA] = useState(String(DIRECT.includes(holding?.asset_type ?? '') ? holding?.invested ?? '' : holding?.buy_price ?? ''))
-  const [b, setB] = useState(String(DIRECT.includes(holding?.asset_type ?? '') ? holding?.present ?? '' : holding?.cmp ?? ''))
-
-  // amounts and per-unit prices mean different things: keep what was typed unless the entry style changes
-  const changeType = (t: string) => { if (DIRECT.includes(t) !== direct) { setA(''); setB('') } setType(t) }
-  const n = (s: string) => parseFloat(s) || 0
-  const present = direct ? n(b) : n(qty) * n(b)
-  const invested = cash ? present : direct ? n(a) : n(qty) * n(a)
-  const canFixed = type !== 'EQ' && type !== 'GOLD'
-  const showFixed = canFixed && (type === 'FD' || type === 'PF' || n(rate) > 0 || fixedOpen)
-  const auto = showFixed && !manual && n(rate) > 0 && !!startDate
-  const rdOn = auto && rd && n(sip) > 0
-  const pnl = present - invested
-  const tagList = tags.split(',').map(t => t.trim()).filter(Boolean)
-  const toggleTag = (t: string) => setTags((tagList.includes(t) ? tagList.filter(x => x !== t) : [...tagList, t]).join(', '))
-  const field = (name: string, value: string, set: (v: string) => void, type = 'number', autoFocus = false) => (
-    <Field name={name}><input style={input} type={type} value={value} autoFocus={autoFocus} onChange={e => set(e.target.value)} /></Field>
-  )
-  const hint: React.CSSProperties = { fontSize: 11.5, color: T.muted, margin: '-4px 0 10px' }
-
-  return (
-    <Modal title={holding ? 'Edit holding' : 'Add holding'} onClose={onClose}>
-      {field('Name', name, setName, 'text')}
-      <div style={{ display: 'flex', gap: 10 }}>
-        <div style={{ flex: 1 }}>
-          <Field name="Type">
-            <select style={input} value={type} onChange={e => changeType(e.target.value)}>
-              {HOLDING_TYPES.map(t => <option key={t}>{t}</option>)}
-            </select>
-          </Field>
-        </div>
-        <div style={{ flex: 1 }}>
-          <Field name="Group">
-            <select style={input} value={grp} onChange={e => setGrp(e.target.value)}>
-              <option value="">{OTHER}</option>
-              {groups.map(g => <option key={g}>{g}</option>)}
-            </select>
-          </Field>
-        </div>
-      </div>
-      {(type === 'EQ' || type === 'GOLD' || ['FD', 'PF', 'CASH'].includes(type)) && (
-        <div style={{ display: 'flex', gap: 10 }}>
-          {(type === 'EQ' || type === 'GOLD') && <div style={{ flex: 1 }}>{field('Ticker', ticker, setTicker, 'text')}</div>}
-          {['FD', 'PF', 'CASH'].includes(type) && <div style={{ flex: 1 }}>{field('Bank / institution', sector, setSector, 'text')}</div>}
-        </div>
-      )}
-      {cash ? (
-        field('Amount (₹)', b, setB, 'number', !!holding)
-      ) : direct ? (
-        <div style={{ display: 'flex', gap: 10 }}>
-          <div style={{ flex: 1 }}>{rdOn ? <Field name="Invested"><div style={{ ...input, color: T.muted }}>Auto (deposits)</div></Field> : field('Invested (₹)', a, setA)}</div>
-          <div style={{ flex: 1 }}>{auto ? <Field name="Present value"><div style={{ ...input, color: T.muted }}>Auto-calculated</div></Field> : field('Present value (₹)', b, setB, 'number', !!holding)}</div>
-        </div>
-      ) : (
-        <>
-          {field('Quantity', qty, setQty)}
-          <div style={{ display: 'flex', gap: 10 }}>
-            <div style={{ flex: 1 }}>{field('Avg buy price (₹)', a, setA)}</div>
-            <div style={{ flex: 1 }}>{field('Current price (₹)', b, setB, 'number', !!holding)}</div>
-          </div>
-        </>
-      )}
-      {!cash && (
-        <div style={{ display: 'flex', gap: 10 }}>
-          <div style={{ flex: 1 }}>{field('Monthly SIP (₹)', sip, setSip)}</div>
-          {n(sip) > 0 && <div style={{ flex: 1 }}>{field('SIP day (1-31)', sipDay, setSipDay)}</div>}
-        </div>
-      )}
-      {showFixed ? (
-        <>
-          <div style={{ display: 'flex', gap: 10 }}>
-            <div style={{ flex: 1 }}>{field('Interest rate (% p.a.)', rate, setRate)}</div>
-            <div style={{ flex: 1 }}>
-              <Field name="Compounding">
-                <select style={input} value={comp} onChange={e => setComp(e.target.value)}>
-                  <option value="Q">Quarterly</option><option value="A">Annual</option><option value="S">Simple</option><option value="Y">Credited yearly (cumulative FD)</option>
-                </select>
-              </Field>
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: 10 }}>
-            <div style={{ flex: 1 }}>{field('Opening date', startDate, setStartDate, 'date')}</div>
-            <div style={{ flex: 1 }}>{field('Closing date', maturity, setMaturity, 'date')}</div>
-          </div>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, marginBottom: 10, cursor: 'pointer' }}>
-            <input type="checkbox" checked={manual} onChange={e => setManual(e.target.checked)} />
-            Manual value – switch off auto-calculation and keep the present value I type
-          </label>
-          {comp === 'Y' && (
-            <Field name="Interest credited so far (date, amount – one per line)">
-              <textarea style={{ ...input, height: 70, resize: 'vertical' }} value={credits} placeholder="2024-05-31, 13759" onChange={e => setCredits(e.target.value)} />
-            </Field>
-          )}
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, marginBottom: 10, cursor: 'pointer' }}>
-            <input type="checkbox" checked={rd} onChange={e => setRd(e.target.checked)} />
-            Recurring deposit – the monthly SIP is deposited from the opening date, each deposit earning interest from its own date
-          </label>
-          <div style={{ fontSize: 11.5, color: T.muted, margin: '-4px 0 12px' }}>
-            {auto ? 'Present value is calculated from the invested amount, rate and dates (it stops growing at the closing date).' : 'Add a rate and opening date to calculate the present value automatically.'}
-          </div>
-        </>
-      ) : canFixed && (
-        <button type="button" style={{ ...btn(), padding: '4px 10px', fontSize: 12, marginBottom: 12 }} onClick={() => setFixedOpen(true)}>+ Fixed-rate return</button>
-      )}
-      <details open={!!(holding?.notes || holding?.tags || holding?.exposure)} style={{ marginBottom: 12 }}>
-        <summary style={{ cursor: 'pointer', fontSize: 12.5, color: T.muted, marginBottom: 10 }}>Classification &amp; notes</summary>
-        <Field name="Exposure">
-          <select style={input} value={exposure} onChange={e => setExposure(e.target.value)}>
-            <option value="">Auto</option>
-            {['Equity', 'Gold', 'Debt'].map(x => <option key={x}>{x}</option>)}
-          </select>
-        </Field>
-        <div style={hint}>What the money is really in (cash counts as Debt). Auto guesses from the type and name.</div>
-        <Field name="Tags">
-          <input style={input} value={tags} placeholder="e.g. Pharma" onChange={e => setTags(e.target.value)} />
-        </Field>
-        {allTags.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, margin: '-4px 0 10px' }}>
-            {allTags.map(t => (
-              <button key={t} type="button" onClick={() => toggleTag(t)} style={{
-                padding: '1px 7px', borderRadius: 4, fontSize: 11, cursor: 'pointer', background: tagList.includes(t) ? T.accent : 'transparent',
-                color: tagList.includes(t) ? '#fff' : T.muted, border: `1px solid ${tagList.includes(t) ? T.accent : T.border}`,
-              }}>{t}</button>
-            ))}
-          </div>
-        )}
-        <div style={hint}>Extra labels such as sector or theme. Click an existing tag to reuse it.</div>
-        {field('Notes', notes, setNotes, 'text')}
-      </details>
-      {!cash && (
-        <div style={{ fontSize: 12.5, marginBottom: 14, color: pnlColor(pnl) }}>
-          Gain: {signed(pnl, fmtFull)} ({(invested ? (pnl / invested) * 100 : 0).toFixed(2)}%)
-        </div>
-      )}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-        {onDelete && <button style={{ ...btn(), color: T.danger, borderColor: T.dangerBorder, marginRight: 'auto' }} onClick={onDelete}>Delete</button>}
-        <button style={btn()} onClick={onClose}>Cancel</button>
-        <button style={{ ...btn(true), opacity: name.trim() ? 1 : 0.5 }} disabled={!name.trim()}
-          onClick={() => onSave({
-            name: name.trim(), ticker: type === 'EQ' || type === 'GOLD' ? ticker.trim() : '', sector: ['FD', 'PF', 'CASH'].includes(type) ? sector.trim() : holding?.sector ?? '',
-            asset_type: type, notes: notes.trim(), exposure, tags: tagList.join(', '),
-            grp: grp.trim(), sip_amount: cash ? 0 : n(sip), sip_day: !cash && n(sip) > 0 ? Math.min(31, Math.max(0, Math.round(n(sipDay)))) : 0, maturity: showFixed ? maturity : '', rate: showFixed ? n(rate) : 0, start_date: showFixed ? startDate : '', compounding: comp, rd: showFixed && rd ? 1 : 0, credits: showFixed && comp === 'Y' ? credits.trim() : '', manual: showFixed && manual ? 1 : 0,
-            qty: direct ? 1 : n(qty), buy_price: cash ? n(b) : n(a), cmp: n(b),
-          })}>Save</button>
-      </div>
-    </Modal>
   )
 }

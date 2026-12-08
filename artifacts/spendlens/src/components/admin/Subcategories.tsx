@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getCategories, getReview, getSubcategories, mapReview, type Category, type ReviewItem, type Subcategory } from '../../api'
-import { T, fmtFull } from '../../theme'
+import { F, T, fmtFull } from '../../theme'
 import { AdminHeader, btn, Card, input, label } from '../ui'
 
 export default function Subcategories() {
@@ -39,18 +39,18 @@ export default function Subcategories() {
         </select>
       </label>
 
-      {msg && <div style={{ fontSize: 12.5, marginBottom: 12, color: msg.error ? T.negative : T.positive }}>{msg.text}</div>}
+      {msg && <div style={{ fontSize: F.sm, marginBottom: 12, color: msg.error ? T.negative : T.positive }}>{msg.text}</div>}
 
       <Card style={{ padding: 0, overflow: 'hidden' }}>
-        <div style={{ padding: '12px 18px', fontSize: 12.5, color: T.muted }}>
+        <div style={{ padding: '12px 18px', fontSize: F.sm, color: T.muted }}>
           These entries could not be matched automatically. Choosing a sub-category applies to every entry with the same note and is remembered for future entries.
         </div>
-        {reviewShown.length === 0 && <div style={{ padding: 20, color: T.positive, fontSize: 13 }}>Nothing left to review.</div>}
+        {reviewShown.length === 0 && <div style={{ padding: 20, color: T.positive, fontSize: F.sm }}>Nothing left to review.</div>}
         {reviewShown.map(r => {
           const key = `${r.category_id}|${r.note}`
           const options = allSubs.filter(s => s.category_id === r.category_id && s.status !== 'archived')
           return (
-            <div key={key} style={{ display: 'grid', gridTemplateColumns: '150px 1fr 70px 100px 200px 70px', gap: 10, alignItems: 'center', padding: '9px 16px', borderTop: `1px solid ${T.hairline}`, fontSize: 13 }}>
+            <div key={key} style={{ display: 'grid', gridTemplateColumns: '150px 1fr 70px 100px 200px 70px', gap: 10, alignItems: 'center', padding: '9px 16px', borderTop: `1px solid ${T.hairline}`, fontSize: F.sm }}>
               <span style={{ color: T.muted }}>{r.category}</span>
               <span style={{ fontWeight: 600 }}>{r.note || <i style={{ color: T.muted, fontWeight: 400 }}>(no note)</i>}</span>
               <span style={{ color: T.muted, textAlign: 'right' }}>{r.count}×</span>
@@ -59,7 +59,7 @@ export default function Subcategories() {
                 <option value="">Choose…</option>
                 {options.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
-              <button style={{ ...btn(true), padding: '6px 10px', fontSize: 12, opacity: pick[key] ? 1 : 0.5 }} disabled={!pick[key]}
+              <button style={{ ...btn(true), padding: '6px 10px', fontSize: F.sm, opacity: pick[key] ? 1 : 0.5 }} disabled={!pick[key]}
                 onClick={() => run(mapReview(r.category_id, r.note, pick[key]).then(x => setMsg({ text: `${x.updated} entr${x.updated === 1 ? 'y' : 'ies'} updated` })))}>Map</button>
             </div>
           )

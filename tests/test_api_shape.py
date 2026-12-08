@@ -18,6 +18,7 @@ READ_ENDPOINTS = [
     ("/subcategories/review", None),
     ("/expenses/months", None),
     (f"/expenses/monthly-grid?month={MONTH}", None),
+    ("/expenses/search?q=a", {"results", "count", "total", "truncated"}),
     (f"/dashboard?month={MONTH}", None),
     ("/holding-groups", None),
     ("/holdings", None),
@@ -30,6 +31,9 @@ READ_ENDPOINTS = [
     ("/equity/summary", {"accounts", "kpis", "stocks", "dividends", "coverage", "issue_counts"}),
     ("/equity/audit", {"issues", "log", "holdings_checks"}),
     ("/equity/events", {"events", "kinds"}),
+    ("/telegram/status", {"configured", "running", "user_set", "safety_net", "ai", "last_sync", "last_error",
+                          "safety_net_last_ok", "safety_net_error", "added", "needs_category", "failed"}),
+    ("/telegram/inbox", None),
     ("/mf/analysis", {"has_data", "funds", "anomalies", "overlap", "coverage", "unmatched_holdings", "latest_month", "sources"}),
 ]
 

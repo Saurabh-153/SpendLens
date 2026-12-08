@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type PointerEvent } from 'react'
 import type { BandPoint, PortfolioKpis } from '../api'
-import { T, fmt } from '../theme'
+import { F, T, fmt } from '../theme'
 import { Card } from './ui'
 import {
   CardHead, Callout, Chip, KIND_COLOR, MON, Stat, Tip, TipRow, chipGroup, hairCursor, labelStep, legend, niceTicks, probColor, spread, statGrid, useWidth,
@@ -70,7 +70,7 @@ export default function CorpusCard({ f, extraSip }: { f: Forecast; extraSip: num
   </> : <>
     {goals.length > 0 && <Stat l="Large goals on track" v={`${onTrack} of ${goals.length}`} color={onTrack === goals.length ? T.positive : T.warn} s="70% chance or better" />}
     <Stat l={`Corpus in ${last.year}`} v={fmt(last.p50)} s="middle case, after every goal" />
-    <Stat l="Likely range" v={<span style={{ fontSize: 15 }}>{fmt(last.p10)} – {fmt(last.p90)}</span>} s="8 in 10 simulations land here" />
+    <Stat l="Likely range" v={<span style={{ fontSize: F.md }}>{fmt(last.p10)} – {fmt(last.p90)}</span>} s="8 in 10 simulations land here" />
     <Stat l="Lower-returns case" v={fmt(consLast)} color={T.warn} s="returns 3 points lower, flat SIPs" />
   </>
 
@@ -80,16 +80,16 @@ export default function CorpusCard({ f, extraSip }: { f: Forecast; extraSip: num
       <button key={g.id} onClick={() => pick(g.id)} onPointerEnter={() => setHoverGoal(g.id)} onPointerLeave={() => setHoverGoal(null)}
         aria-pressed={goalId === g.id} style={{
           ...style, boxSizing: 'border-box', border: `1px solid ${on ? KIND_COLOR.large : T.border}`, background: on ? T.surface : T.surface2,
-          borderRadius: 9, padding: '8px 10px', font: 'inherit', fontSize: 12, color: T.text, textAlign: 'left', cursor: 'pointer', display: 'grid', gap: 4, minWidth: 0,
+          borderRadius: 9, padding: '8px 10px', font: 'inherit', fontSize: F.sm, color: T.text, textAlign: 'left', cursor: 'pointer', display: 'grid', gap: 4, minWidth: 0,
         }}>
         <span style={{ display: 'flex', gap: 6, alignItems: 'center', minWidth: 0 }}>
-          <span style={{ flex: 'none', width: 17, height: 17, borderRadius: '50%', background: KIND_COLOR.large, color: '#fff', fontSize: 10, fontWeight: 700, lineHeight: '17px', textAlign: 'center' }}>{num.get(g.id)}</span>
+          <span style={{ flex: 'none', width: 17, height: 17, borderRadius: '50%', background: KIND_COLOR.large, color: '#fff', fontSize: F.xs, fontWeight: 700, lineHeight: '17px', textAlign: 'center' }}>{num.get(g.id)}</span>
           <b style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={g.name}>{g.name}</b>
         </span>
-        <span style={{ fontSize: 11, color: T.muted, fontVariantNumeric: 'tabular-nums' }}>{g.target_month ? `${MON[g.target_month - 1]} ` : ''}{g.target_year} · {fmt(defl(g.target_amount, g.target_year))}</span>
+        <span style={{ fontSize: F.xs, color: T.muted, fontVariantNumeric: 'tabular-nums' }}>{g.target_month ? `${MON[g.target_month - 1]} ` : ''}{g.target_year} · {fmt(defl(g.target_amount, g.target_year))}</span>
         <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontVariantNumeric: 'tabular-nums' }}>
-          <strong style={{ fontSize: 17, color: probColor(g.probability) }}>{g.probability}%</strong>
-          <span style={{ fontSize: 10.5, color: T.muted }}>low returns <b style={{ color: probColor(g.conservative) }}>{g.conservative}%</b></span>
+          <strong style={{ fontSize: F.lg, color: probColor(g.probability) }}>{g.probability}%</strong>
+          <span style={{ fontSize: F.xs, color: T.muted }}>low returns <b style={{ color: probColor(g.conservative) }}>{g.conservative}%</b></span>
         </span>
         <span style={{ position: 'relative', height: 5, borderRadius: 5, background: T.border, overflow: 'hidden' }}>
           <i style={{ position: 'absolute', inset: '0 auto 0 0', width: `${g.conservative}%`, background: probColor(g.conservative), opacity: 0.4 }} />

@@ -4,8 +4,8 @@ import {
   type DashboardCategory, type DashboardData, type Forecast, type GridCategory, type MonthlyGrid, type ReminderCalendar,
 } from '../api'
 import { currentMonth, monthLabel, shiftMonth } from '../months'
-import { MONTHS, T, fmt, fmtFull } from '../theme'
-import { Tile } from './HoldingsKpis'
+import { F, MONTHS, T, fmt, fmtFull } from '../theme'
+import KpiSection, { Meter, Tile } from './KpiSection'
 import { card } from './ui'
 
 // The Spending dashboard, now part of the Expense page: KPI tiles above the sheet (SpendingKpis) and the month's
@@ -30,22 +30,13 @@ export function useSpending(month: string, version: unknown): Spending | null {
   return s && s.d.month === month ? s : null
 }
 
-const sub = { fontSize: 12, color: T.muted } as const
+const sub = { fontSize: F.sm, color: T.muted } as const
 const strong = { color: T.text, fontWeight: 600, fontVariantNumeric: 'tabular-nums' } as const
 const signedFull = (v: number) => `${v < 0 ? '−' : '+'}${fmtFull(Math.abs(v))}`
 const tone = (good: boolean | null) => (good == null ? T.muted : good ? T.positive : T.negative)
 
 function Pill({ text, color }: { text: string; color: string }) {
-  return <span style={{ alignSelf: 'flex-start', marginTop: 4, fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999, color, background: `color-mix(in srgb, ${color} 16%, transparent)` }}>{text}</span>
-}
-
-function Meter({ pct, color, mark, title }: { pct: number; color: string; mark?: number; title: string }) {
-  return (
-    <div title={title} style={{ position: 'relative', height: 6, borderRadius: 3, background: T.surface2, marginTop: 6 }}>
-      <div style={{ position: 'absolute', inset: '0 auto 0 0', width: `${Math.max(0, Math.min(100, pct))}%`, background: color, borderRadius: 3 }} />
-      {mark != null && <div style={{ position: 'absolute', top: -3, bottom: -3, left: `${Math.min(100, mark)}%`, width: 2, background: T.text, opacity: 0.6 }} />}
-    </div>
-  )
+  return <span style={{ alignSelf: 'flex-start', marginTop: 4, fontSize: F.xs, fontWeight: 600, padding: '2px 8px', borderRadius: 999, color, background: `color-mix(in srgb, ${color} 16%, transparent)` }}>{text}</span>
 }
 
 /** Where the month stands: days gone, the pace line, what to expect. Shared by the tiles and the insights. */
@@ -67,11 +58,7 @@ function facts(s: Spending, month: string) {
 
 // ---------------------------------------------------------------- the tiles above the sheet
 
-const COMPACT_KEY = 'spendlens.kpisCompact'
-
 export function SpendingKpis({ s, month }: { s: Spending; month: string }) {
-  const [compact, setCompact] = useState(() => { try { return localStorage.getItem(COMPACT_KEY) === '1' } catch { return false } })
-  const flip = () => setCompact(c => { try { localStorage.setItem(COMPACT_KEY, c ? '0' : '1') } catch { /* storage unavailable */ } return !c })
   const d = s.d
   const f = facts(s, month)
   const { days, isCurrent, isFuture, elapsed, spent, cap, pace, projected } = f
@@ -101,33 +88,19 @@ export function SpendingKpis({ s, month }: { s: Spending; month: string }) {
   const moverTarget = mover ? (mover.target_pct / 100) * d.income : 0
 
   const paceText = Math.abs(spent - pace) <= cap * 0.03 ? 'On pace' : spent > pace ? `Ahead of pace ${signedFull(spent - pace)}` : `Under pace ${signedFull(spent - pace)}`
-  const head = (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 }}>
-      <span style={{ fontSize: 11, letterSpacing: 0.6, textTransform: 'uppercase', color: T.muted, fontWeight: 600 }}>This month</span>
-      <button type="button" onClick={flip} style={{ border: 'none', background: 'none', cursor: 'pointer', color: T.accent, fontSize: 12.5, fontWeight: 600, padding: '2px 4px' }}>
-        {compact ? 'Show all KPIs' : 'Show less'}
-      </button>
-    </div>
-  )
-  if (compact) {
-    const item = (label: string, value: ReactNode) => <span style={{ color: T.muted }}>{label} <b style={strong}>{value}</b></span>
-    return (
-      <>
-        {head}
-        <section aria-label="Spending KPIs" style={{ ...card, padding: '10px 14px', display: 'flex', alignItems: 'center', gap: '8px 18px', flexWrap: 'wrap', fontSize: 13 }}>
-          {item('Spent', <>{fmtFull(spent)}<span style={{ color: T.muted, fontWeight: 400 }}> of {fmt(cap)}</span></>)}
-          {isCurrent && <Pill text={paceText} color={Math.abs(spent - pace) <= cap * 0.03 ? T.muted : tone(spent <= pace)} />}
-          {isCurrent && left > 0 && remaining > 0 && item('Safe to spend', `${fmtFull(left / remaining)}/day`)}
-          {isCurrent && elapsed > 0 && item('Projected', <span style={{ color: projected > cap ? T.negative : T.text }}>{fmt(projected)}</span>)}
-          {item('Savings', <span style={{ color: tone(savePct >= planPct) }}>{savePct.toFixed(0)}%</span>)}
-          {isCurrent && s.cal && item('Bills in 7 days', fmt(billsTotal))}
-        </section>
-      </>
-    )
-  }
-  return (
+  const item = (label: string, value: ReactNode) => <span style={{ color: T.muted }}>{label} <b style={strong}>{value}</b></span>
+  const line = (
     <>
-    {head}
+      {item('Spent', <>{fmtFull(spent)}<span style={{ color: T.muted, fontWeight: 400 }}> of {fmt(cap)}</span></>)}
+      {isCurrent && <Pill text={paceText} color={Math.abs(spent - pace) <= cap * 0.03 ? T.muted : tone(spent <= pace)} />}
+      {isCurrent && left > 0 && remaining > 0 && item('Safe to spend', `${fmtFull(left / remaining)}/day`)}
+      {isCurrent && elapsed > 0 && item('Projected', <span style={{ color: projected > cap ? T.negative : T.text }}>{fmt(projected)}</span>)}
+      {item('Savings', <span style={{ color: tone(savePct >= planPct) }}>{savePct.toFixed(0)}%</span>)}
+      {isCurrent && s.cal && item('Bills in 7 days', fmt(billsTotal))}
+    </>
+  )
+  return (
+    <KpiSection storageKey="spendlens.kpisCompact" label="This month" ariaLabel="Spending KPIs" gap={18} line={line}>
     <section aria-label="Spending KPIs" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
       <Tile name="Spent" value={fmtFull(spent)}>
         <div style={sub}>of {fmtFull(cap)} budget{d.total_cashback > 0 && <> · {fmtFull(d.total_cashback)} cashback</>}</div>
@@ -138,7 +111,7 @@ export function SpendingKpis({ s, month }: { s: Spending; month: string }) {
       </Tile>
 
       {isCurrent ? (
-        <Tile name="Safe to spend" value={left > 0 && remaining > 0 ? <>{fmtFull(left / remaining)}<small style={{ fontSize: 14, color: T.muted, fontWeight: 600 }}> /day</small></> : <span style={{ color: T.negative }}>{fmtFull(Math.max(0, left))}</span>}>
+        <Tile name="Safe to spend" value={left > 0 && remaining > 0 ? <>{fmtFull(left / remaining)}<small style={{ fontSize: F.md, color: T.muted, fontWeight: 600 }}> /day</small></> : <span style={{ color: T.negative }}>{fmtFull(Math.max(0, left))}</span>}>
           <div style={sub}>{left > 0 ? <>{fmtFull(left)} left for the next {remaining} day{remaining === 1 ? '' : 's'}</> : 'The budget is used up'}</div>
         </Tile>
       ) : (
@@ -165,7 +138,7 @@ export function SpendingKpis({ s, month }: { s: Spending; month: string }) {
       </Tile>
 
       {!isFuture && (
-        <Tile name="No-spend days" value={<>{noSpend}<small style={{ fontSize: 14, color: T.muted, fontWeight: 600 }}> of {elapsed}</small></>}>
+        <Tile name="No-spend days" value={<>{noSpend}<small style={{ fontSize: F.md, color: T.muted, fontWeight: 600 }}> of {elapsed}</small></>}>
           <div style={sub}>Days with nothing logged</div>
           <div style={sub}>{monthLabel(d.prev_month).split(' ')[0]}: <b style={strong}>{prevNoSpend}</b> in the whole month</div>
         </Tile>
@@ -192,7 +165,7 @@ export function SpendingKpis({ s, month }: { s: Spending; month: string }) {
         </Tile>
       )}
     </section>
-    </>
+    </KpiSection>
   )
 }
 
@@ -204,8 +177,8 @@ const row = (min: number): CSSProperties => ({ display: 'grid', gridTemplateColu
 function Panel({ title, hint, children, style }: { title: string; hint?: string; children: ReactNode; style?: CSSProperties }) {
   return (
     <section style={{ ...panel, ...style }}>
-      <h3 style={{ fontSize: 15, margin: 0 }}>{title}</h3>
-      {hint && <p style={{ color: T.muted, fontSize: 12.5, margin: '2px 0 12px', lineHeight: 1.5 }}>{hint}</p>}
+      <h3 style={{ fontSize: F.md, margin: 0 }}>{title}</h3>
+      {hint && <p style={{ color: T.muted, fontSize: F.sm, margin: '2px 0 12px', lineHeight: 1.5 }}>{hint}</p>}
       {children}
     </section>
   )
@@ -219,10 +192,10 @@ export function SpendingInsights({ s, month, grid, onPickDay, onReview }: {
   return (
     <section id="spending-insights" aria-label={`Insights for ${monthLabel(month)}`} style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 10, scrollMarginTop: 120 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
-        <h2 style={{ fontSize: 17, fontWeight: 700, margin: 0 }}>Insights for {monthLabel(month)}</h2>
-        <span style={{ fontSize: 12.5, color: T.muted }}>each category against its target, with six months of history</span>
+        <h2 style={{ fontSize: F.lg, fontWeight: 700, margin: 0 }}>Insights for {monthLabel(month)}</h2>
+        <span style={{ fontSize: F.sm, color: T.muted }}>each category against its target, with six months of history</span>
         <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          style={{ border: 'none', background: 'none', cursor: 'pointer', color: T.accent, fontSize: 12.5, fontWeight: 600, padding: '2px 4px' }}>↑ Sheet</button>
+          style={{ border: 'none', background: 'none', cursor: 'pointer', color: T.accent, fontSize: F.sm, fontWeight: 600, padding: '2px 4px' }}>↑ Sheet</button>
       </div>
       <CategoryCards d={d} />
       <div style={row(340)}>
@@ -242,10 +215,10 @@ export function SpendingInsights({ s, month, grid, onPickDay, onReview }: {
           <Looks d={d} f={f} onReview={onReview} />
         </Panel>
         <Panel title="Largest expenses" hint="This month.">
-          {d.top_expenses.length === 0 && <div style={{ fontSize: 12.5, color: T.muted }}>Nothing logged yet.</div>}
+          {d.top_expenses.length === 0 && <div style={{ fontSize: F.sm, color: T.muted }}>Nothing logged yet.</div>}
           {d.top_expenses.map((e, i) => (
-            <div key={i} style={{ display: 'grid', gridTemplateColumns: '52px minmax(0, 1fr) auto', gap: 10, alignItems: 'baseline', padding: '7px 0', borderTop: i ? `1px solid ${T.hairline}` : undefined, fontSize: 13 }}>
-              <span style={{ color: T.muted, fontSize: 12 }}>{Number(e.date.slice(8))} {MONTHS[Number(e.date.slice(5, 7)) - 1].slice(0, 3)}</span>
+            <div key={i} style={{ display: 'grid', gridTemplateColumns: '52px minmax(0, 1fr) auto', gap: 10, alignItems: 'baseline', padding: '7px 0', borderTop: i ? `1px solid ${T.hairline}` : undefined, fontSize: F.sm }}>
+              <span style={{ color: T.muted, fontSize: F.sm }}>{Number(e.date.slice(8))} {MONTHS[Number(e.date.slice(5, 7)) - 1].slice(0, 3)}</span>
               <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.icon} {e.subcategory ?? e.category}{e.note && <span style={{ color: T.muted }}> · {e.note}</span>}</span>
               <b style={{ fontVariantNumeric: 'tabular-nums' }}>{fmtFull(e.amount)}</b>
             </div>
@@ -264,7 +237,7 @@ function CategoryCards({ d }: { d: DashboardData }) {
     for (const s of d.subcategories) { if (s.subcategory_id != null && !m.has(s.category_id)) m.set(s.category_id, { name: s.name, spent: s.spent }) }
     return m
   }, [d])
-  if (!cats.length) return <div style={{ ...card, padding: 16, color: T.muted, fontSize: 13 }}>Nothing logged this month yet.</div>
+  if (!cats.length) return <div style={{ ...card, padding: 16, color: T.muted, fontSize: F.sm }}>Nothing logged this month yet.</div>
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gridAutoRows: '1fr', gap: 12 }}>
       {cats.map(c => <CategoryCard key={c.id} c={c} d={d} top={topSub.get(c.id)} />)}
@@ -292,14 +265,14 @@ function CategoryCard({ c, d, top }: { c: DashboardCategory; d: DashboardData; t
           <text x="26" y="31" textAnchor="middle" fontSize="15">{c.icon}</text>
         </svg>
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontWeight: 650, fontSize: 13, ...ell }} title={c.name}>{c.name}</div>
-          <div style={{ fontSize: 17, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{fmtFull(c.spent)}</div>
-          <div style={{ fontSize: 11.5, color: over ? T.negative : T.muted, ...ell }}>
+          <div style={{ fontWeight: 650, fontSize: F.sm, ...ell }} title={c.name}>{c.name}</div>
+          <div style={{ fontSize: F.lg, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{fmtFull(c.spent)}</div>
+          <div style={{ fontSize: F.sm, color: over ? T.negative : T.muted, ...ell }}>
             {target > 0 ? `${Math.round(ratio * 100)}% of ${fmt(target)} target` : `${Math.round(ratio * 100)}% of the month's spend`}
           </div>
         </div>
       </div>
-      <div style={{ fontSize: 11.5, color: T.muted, ...ell }} title={top ? `${top.name}: ${fmtFull(top.spent)}` : undefined}>
+      <div style={{ fontSize: F.sm, color: T.muted, ...ell }} title={top ? `${top.name}: ${fmtFull(top.spent)}` : undefined}>
         {top ? <>Top: <b style={{ color: T.text, fontWeight: 600 }}>{top.name}</b> {fmt(top.spent)}</> : ' '}
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 'auto' }}>
@@ -308,7 +281,7 @@ function CategoryCard({ c, d, top }: { c: DashboardCategory; d: DashboardData; t
           <path d={hist.map((v, i) => `${i ? 'L' : 'M'}${(hist.length > 1 ? (i / (hist.length - 1)) * 80 : 40) + 2},${(22 - (v / max) * 20).toFixed(1)}`).join('')} fill="none" stroke={colour} strokeWidth="1.8" />
           <circle cx={82} cy={22 - (hist[hist.length - 1] / max) * 20} r="2.6" fill={colour} />
         </svg>
-        <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999, whiteSpace: 'nowrap',
+        <span style={{ fontSize: F.xs, fontWeight: 600, padding: '2px 8px', borderRadius: 999, whiteSpace: 'nowrap',
           color: delta > 0 ? T.warn : T.positive, background: `color-mix(in srgb, ${delta > 0 ? T.warn : T.positive} 16%, transparent)` }}>
           {c.prev_spent === 0 && c.spent > 0 ? 'New this month' : `${signedFull(delta)} vs ${monthLabel(d.prev_month).split(' ')[0].slice(0, 3)}`}
         </span>
@@ -366,9 +339,9 @@ function DailyRhythm({ s, f, grid, month, onPickDay }: {
   const picked = pick ? grid.categories.filter(c => amountOn(c, pick) !== 0) : []
   const fact = (label: string, value: ReactNode, note: ReactNode, color?: string) => (
     <div style={{ background: T.surface2, borderRadius: 9, padding: '8px 10px', minWidth: 0 }}>
-      <div style={{ fontSize: 11, color: T.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</div>
-      <div style={{ fontSize: 15, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color }}>{value}</div>
-      <div style={{ fontSize: 11, color: T.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{note}</div>
+      <div style={{ fontSize: F.xs, color: T.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</div>
+      <div style={{ fontSize: F.md, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color }}>{value}</div>
+      <div style={{ fontSize: F.xs, color: T.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{note}</div>
     </div>
   )
 
@@ -377,7 +350,7 @@ function DailyRhythm({ s, f, grid, month, onPickDay }: {
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 22, alignItems: 'flex-start' }}>
         <div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 34px)', gap: 4 }}>
-            {WEEK.map(w => <div key={w} style={{ fontSize: 10, color: T.muted, textAlign: 'center', textTransform: 'uppercase', letterSpacing: 0.4 }}>{w.slice(0, 2)}</div>)}
+            {WEEK.map(w => <div key={w} style={{ fontSize: F.xs, color: T.muted, textAlign: 'center', textTransform: 'uppercase', letterSpacing: 0.4 }}>{w.slice(0, 2)}</div>)}
             {Array.from({ length: first }, (_, i) => <div key={`e${i}`} />)}
             {d.daily.map((v, i) => {
               const day = i + 1, future = day > elapsed
@@ -393,7 +366,7 @@ function DailyRhythm({ s, f, grid, month, onPickDay }: {
                   title={`${day} ${mon}: ${future ? 'to come' : fmtFull(v)}${bill ? ` · bill: ${bill.join(', ')}` : ''}`}
                   aria-label={`${day} ${mon}, ${future ? 'to come' : v === 0 ? 'no spending' : fmtFull(v)}`}
                   style={{
-                    position: 'relative', width: 34, height: 34, borderRadius: 7, border: 'none', padding: '3px 4px', font: 'inherit', fontSize: 10.5, fontWeight: 600,
+                    position: 'relative', width: 34, height: 34, borderRadius: 7, border: 'none', padding: '3px 4px', font: 'inherit', fontSize: F.xs, fontWeight: 600,
                     textAlign: 'left', lineHeight: 1, verticalAlign: 'top', cursor: 'pointer', ...look,
                     outline: pick === day ? `2px solid ${T.text}` : undefined, outlineOffset: 1,
                     boxShadow: day === today ? `inset 0 0 0 2px ${T.accent}` : undefined,
@@ -405,7 +378,7 @@ function DailyRhythm({ s, f, grid, month, onPickDay }: {
               )
             })}
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: T.muted, marginTop: 10, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: F.xs, color: T.muted, marginTop: 10, flexWrap: 'wrap' }}>
             less
             {[20, 50, 86].map(p => <i key={p} style={{ width: 12, height: 9, borderRadius: 2, background: `color-mix(in srgb, ${T.accent} ${p}%, ${T.surface})` }} />)}
             more · <i style={{ width: 12, height: 9, borderRadius: 2, background: `color-mix(in srgb, ${T.positive} 16%, transparent)` }} /> none
@@ -420,7 +393,7 @@ function DailyRhythm({ s, f, grid, month, onPickDay }: {
               {fact('Average a day', fmtFull(avg), `budget allows ${fmtFull(allow)}`, avg > allow ? T.warn : T.positive)}
             </div>
           )}
-          <div style={{ display: 'grid', gridTemplateColumns: '30px minmax(0, 1fr) 62px', gap: '7px 10px', alignItems: 'center', fontSize: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '30px minmax(0, 1fr) 62px', gap: '7px 10px', alignItems: 'center', fontSize: F.sm }}>
             {WEEK.map((w, i) => [
               <span key={`l${w}`} style={{ color: T.muted }}>{w}</span>,
               <span key={`b${w}`} style={{ height: 8, borderRadius: 4, background: T.surface2, overflow: 'hidden' }}>
@@ -431,7 +404,7 @@ function DailyRhythm({ s, f, grid, month, onPickDay }: {
           </div>
         </div>
       </div>
-      <div style={{ marginTop: 12, fontSize: 12.5, padding: '9px 11px', borderRadius: 9, background: T.surface2, minHeight: 18 }}>
+      <div style={{ marginTop: 12, fontSize: F.sm, padding: '9px 11px', borderRadius: 9, background: T.surface2, minHeight: 18 }}>
         {pick == null ? <span style={{ color: T.muted }}>Click a day to see what was spent and find it in the sheet.</span> : (
           <>
             <b style={{ fontWeight: 650 }}>{new Date(y, m - 1, pick).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}</b>
@@ -533,7 +506,7 @@ function Pace({ s, f }: { s: Spending; f: ReturnType<typeof facts> }) {
         <div style={{
           position: 'absolute', top: 6, pointerEvents: 'none', zIndex: 2, minWidth: 150,
           ...(x(hover) > W / 2 ? { right: W - x(hover) + 10 } : { left: x(hover) + 10 }),
-          background: T.surface, border: `1px solid ${T.border}`, borderRadius: 8, padding: '7px 10px', fontSize: 12, boxShadow: '0 4px 14px rgba(0,0,0,.18)',
+          background: T.surface, border: `1px solid ${T.border}`, borderRadius: 8, padding: '7px 10px', fontSize: F.sm, boxShadow: '0 4px 14px rgba(0,0,0,.18)',
         }}>
           <div style={{ fontWeight: 650, marginBottom: 4 }}>{new Date(yy, mm - 1, hover).toLocaleDateString('en-IN', { weekday: 'short' })} {hover} {mon}</div>
           {tip.map(t => (
@@ -545,7 +518,7 @@ function Pace({ s, f }: { s: Spending; f: ReturnType<typeof facts> }) {
           {hover <= cur.length && <div style={{ color: T.muted, marginTop: 4 }}>spent that day {fmtFull(d.daily[hover - 1])}</div>}
         </div>
       )}
-      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 11, color: T.muted, marginTop: 6 }}>
+      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: F.xs, color: T.muted, marginTop: 6 }}>
         <span><b style={{ color: colour }}>━</b> this month</span>
         <span>┅ budget line {fmtFull(cap)}</span>
         {model && <span><b style={{ color: T.accent }}>┅</b> forecast</span>}
@@ -570,7 +543,7 @@ function Trend({ d, month }: { d: DashboardData; month: string }) {
           )
         })}
       </div>
-      <div style={{ display: 'flex', gap: 6, marginTop: 6, fontSize: 10, color: T.muted }}>
+      <div style={{ display: 'flex', gap: 6, marginTop: 6, fontSize: F.xs, color: T.muted }}>
         {d.trend.map(t => <span key={t.month} style={{ flex: 1, textAlign: 'center' }}>{MONTHS[Number(t.month.slice(5)) - 1].slice(0, 3)}</span>)}
       </div>
     </>
@@ -584,21 +557,21 @@ function NextMonth({ f }: { f: Forecast }) {
   return (
     <Panel style={{ height: 'auto', flex: 1 }} title={`Next month · ${monthLabel(f.month)}`} hint="Likely range is the middle 80% of outcomes.">
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-        <span style={{ fontSize: 22, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{fmtFull(t.p50)}</span>
-        <span style={{ fontSize: 12, color: T.muted }}>likely {fmt(t.p10)} – {fmt(t.p90)}</span>
+        <span style={{ fontSize: F.xl, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{fmtFull(t.p50)}</span>
+        <span style={{ fontSize: F.sm, color: T.muted }}>likely {fmt(t.p10)} – {fmt(t.p90)}</span>
         {cap > 0 && <Pill text={t.p50 <= cap ? `${fmtFull(cap - t.p50)} under the cap` : `${fmtFull(t.p50 - cap)} over the cap`} color={tone(t.p50 <= cap)} />}
       </div>
-      <div style={{ display: 'grid', gap: 6, fontSize: 12.5 }}>
+      <div style={{ display: 'grid', gap: 6, fontSize: F.sm }}>
         {cats.map(c => (
           <div key={c.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 70px 100px', gap: 10, alignItems: 'baseline' }}>
-            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.icon} {c.name}{c.fixed && <span style={{ color: T.muted, fontSize: 10.5 }}> · fixed</span>}</span>
+            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.icon} {c.name}{c.fixed && <span style={{ color: T.muted, fontSize: F.xs }}> · fixed</span>}</span>
             <b style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{fmt(c.p50)}</b>
-            <span style={{ textAlign: 'right', color: T.muted, fontSize: 11 }}>{c.reliable || c.fixed ? `${fmt(c.p10)} – ${fmt(c.p90)}` : 'low confidence'}</span>
+            <span style={{ textAlign: 'right', color: T.muted, fontSize: F.xs }}>{c.reliable || c.fixed ? `${fmt(c.p10)} – ${fmt(c.p90)}` : 'low confidence'}</span>
           </div>
         ))}
       </div>
       {bt && bt.mape_model != null && bt.mape_base != null && (
-        <div style={{ fontSize: 11.5, color: T.muted, marginTop: 12 }}>
+        <div style={{ fontSize: F.sm, color: T.muted, marginTop: 12 }}>
           Backtest on the last {bt.months} months: off by {(bt.mape_model * 100).toFixed(0)}% on average, against {(bt.mape_base * 100).toFixed(0)}% for "same as last month"{f.model_beats_baseline ? '.' : ', so treat it as a rough guide.'}
         </div>
       )}
@@ -617,13 +590,13 @@ function Looks({ d, f, onReview }: { d: DashboardData; f: ReturnType<typeof fact
   if (d.unassigned_count > 0) looks.push(
     <span key="un" style={{ display: 'flex', alignItems: 'center', gap: 10, justifyContent: 'space-between', flexWrap: 'wrap' }}>
       <span><b>{d.unassigned_count}</b> {d.unassigned_count === 1 ? 'entry has' : 'entries have'} no sub-category</span>
-      <button type="button" onClick={onReview} style={{ border: `1px solid ${T.border}`, background: T.surface2, color: T.text, borderRadius: 7, padding: '4px 10px', fontSize: 12, cursor: 'pointer' }}>Review →</button>
+      <button type="button" onClick={onReview} style={{ border: `1px solid ${T.border}`, background: T.surface2, color: T.text, borderRadius: 7, padding: '4px 10px', fontSize: F.sm, cursor: 'pointer' }}>Review →</button>
     </span>)
-  if (!looks.length) return <div style={{ fontSize: 12.5, color: T.muted }}>Nothing unusual this month.</div>
+  if (!looks.length) return <div style={{ fontSize: F.sm, color: T.muted }}>Nothing unusual this month.</div>
   return (
     <>
       {looks.map((l, i) => (
-        <div key={i} style={{ display: 'flex', gap: 10, padding: '7px 0', borderTop: i ? `1px solid ${T.hairline}` : undefined, fontSize: 13 }}>
+        <div key={i} style={{ display: 'flex', gap: 10, padding: '7px 0', borderTop: i ? `1px solid ${T.hairline}` : undefined, fontSize: F.sm }}>
           <span style={{ color: T.warn }}>●</span><div style={{ flex: 1, minWidth: 0 }}>{l}</div>
         </div>
       ))}

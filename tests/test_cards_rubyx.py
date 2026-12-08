@@ -134,7 +134,7 @@ def live(d, amount, cls="domestic", merchant="SHOP"):
 def test_the_milestone_counts_by_financial_year_and_skips_fuel():
     rows = [live(date(2024, 5, 1), 250_000), live(date(2024, 12, 1), 60_000),
             live(date(2024, 6, 1), 90_000, cls="excluded", merchant="HPCL")]       # fuel does not count
-    b = cards.rubyx_benefits(rows, [], date(2025, 2, 1), 0.25)
+    b = cards.card_benefits(rows, [], date(2025, 2, 1), 0.25, cards.RUBYX_TERMS)
     fy = {y["fy"]: y for y in b["milestone"]["years"]}
     assert fy["FY2024"]["spend"] == 310_000 and fy["FY2024"]["points"] == 3000 and fy["FY2024"]["value"] == 750.0
     cur = b["milestone"]["current"]
@@ -142,7 +142,7 @@ def test_the_milestone_counts_by_financial_year_and_skips_fuel():
 
 
 def test_the_next_milestone_before_reaching_the_first():
-    b = cards.rubyx_benefits([live(date(2026, 5, 1), 100_000)], [], date(2026, 6, 1), 0.25)
+    b = cards.card_benefits([live(date(2026, 5, 1), 100_000)], [], date(2026, 6, 1), 0.25, cards.RUBYX_TERMS)
     cur = b["milestone"]["current"]
     assert cur["next_at"] == 300_000 and cur["to_go"] == 200_000 and cur["next_points"] == 3000 and cur["points"] == 0
 
@@ -153,7 +153,7 @@ def test_lounge_visits_follow_the_previous_quarter_and_need_more_than_the_thresh
     rows = [live(date(2025, 1, 15), 80_000),                  # Q1: over 75,000
             live(date(2025, 4, 15), 50_000),                  # Q2
             live(date(2025, 7, 15), 75_000)]                  # Q3: exactly 75,000 does NOT exceed it
-    q = {x["quarter"]: x for x in cards.rubyx_benefits(rows, [], date(2025, 12, 1), 0.25)["lounge"]["quarters"]}
+    q = {x["quarter"]: x for x in cards.card_benefits(rows, [], date(2025, 12, 1), 0.25, cards.RUBYX_TERMS)["lounge"]["quarters"]}
     assert q["2025 Q1"]["earns_next"] is True and q["2025 Q1"]["entitled"] is False
     assert q["2025 Q2"]["entitled"] is True, "Q1's spend earns visits in Q2"
     assert q["2025 Q2"]["earns_next"] is False
@@ -169,7 +169,7 @@ def test_lounge_swipes_are_counted_and_fuel_spend_does_not_qualify_a_quarter():
     rows = [live(date(2025, 1, 5), 60_000), live(date(2025, 2, 5), 40_000, cls="excluded", merchant="HPCL"),
             live(date(2025, 2, 6), 2, merchant="Dreamfolks Services Pr Gurgaon"),
             live(date(2025, 3, 6), 2, merchant="Dreamfolks Services Pr Gurgaon")]
-    q = cards.rubyx_benefits(rows, [], date(2025, 6, 1), 0.25)["lounge"]["quarters"][0]
+    q = cards.card_benefits(rows, [], date(2025, 6, 1), 0.25, cards.RUBYX_TERMS)["lounge"]["quarters"][0]
     assert q["spend"] == 60_004 and q["earns_next"] is False, "40,000 of fuel is not counted, so the quarter stays under 75,000"
     assert q["swipes"] == 2
 
@@ -180,7 +180,7 @@ def test_redeeming_points_costs_99_plus_gst_each():
     fees = [{"detail": "feelevy CP1 Reward redemption handling", "amount": 99.0},
             {"detail": "feelevy CP2 Reward redemption handling", "amount": 99.0},
             {"detail": "IGST-CI@18%", "amount": 17.82}]
-    r = cards.rubyx_benefits([], fees, date(2026, 1, 1), 0.25)["redemptions"]
+    r = cards.card_benefits([], fees, date(2026, 1, 1), 0.25, cards.RUBYX_TERMS)["redemptions"]
     assert r["count"] == 2 and r["per_redemption"] == 116.82 and r["cost"] == pytest.approx(233.64, abs=0.01)
 
 

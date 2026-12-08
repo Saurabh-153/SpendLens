@@ -7,7 +7,6 @@ is the weekly target scaled to the scheduled days that week, so month edges, hol
 """
 import calendar
 import math
-import re
 from datetime import date
 from typing import List, Optional
 
@@ -18,13 +17,13 @@ from sqlalchemy import func
 from db.engine import get_session
 from db.scope import user_of
 from db.models import Category, Expense, Reminder, Subcategory, Tracker, TrackerCostLink, TrackerDay
-from .reminder_routes import _bad, _clean_color, _clean_name, _falls_in, _month_holidays, _month_vacations, _parse_today
+from ._common import ISO_DATE, bad as _bad, split_csv as _csv
+from .reminder_routes import _clean_color, _clean_name, _falls_in, _month_holidays, _month_vacations, _parse_today
 
 router = APIRouter(prefix="/spendlens/api", tags=["trackers"])
 
 ALL_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6]
 PAUSE_REASONS = ("vacation", "IN", "US")
-ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 def _half_up(x):
@@ -33,10 +32,6 @@ def _half_up(x):
 
 def _csv_ints(text):
     return [int(p) for p in (text or "").split(",") if p.strip() != ""]
-
-
-def _csv(text):
-    return [p for p in (text or "").split(",") if p]
 
 
 # ---------------------------------------------------------------- CRUD

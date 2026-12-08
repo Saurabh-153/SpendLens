@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { getCardAdvice, type CardAdvice } from '../api'
-import { T, fmt } from '../theme'
-import { Card, label } from './ui'
+import { F, T, fmt } from '../theme'
+import { Card, capsHead, label } from './ui'
 import { CardChip, dotStyle } from '../cardColors'
 
-const th = { color: T.muted, fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 } as const
+const th = { ...capsHead, fontWeight: 600 } as const
 const pct = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(2).replace(/0$/, '')}%`
 
 /** Which card for which kind of spend. Rates are the issuers' published terms (marked where assumed or measured);
@@ -20,10 +20,10 @@ export default function CardAdviceCard() {
   return (
     <Card style={{ padding: 20, marginBottom: 16 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6, gap: 12, flexWrap: 'wrap' }}>
-        <span style={{ ...label, fontSize: 12.5, letterSpacing: 0.8 }}>Which card for what</span>
-        <span style={{ ...label, fontSize: 10.5, textTransform: 'none' }}>highest reward rate; closed cards left out</span>
+        <span style={{ ...label, fontSize: F.sm, letterSpacing: 0.8 }}>Which card for what</span>
+        <span style={{ ...label, fontSize: F.xs, textTransform: 'none' }}>highest reward rate; closed cards left out</span>
       </div>
-      <div style={{ fontSize: 13.5, marginBottom: 14 }}>
+      <div style={{ fontSize: F.md, marginBottom: 14 }}>
         {d.totals.missed_12m >= 100
           ? <>Using the best card for each purpose would have earned about <b style={{ color: T.positive }}>{fmt(d.totals.missed_12m)}</b> more in the last 12 months
             ({fmt(d.totals.earned_12m)} earned of {fmt(d.totals.best_12m)} possible).</>
@@ -31,7 +31,7 @@ export default function CardAdviceCard() {
       </div>
 
       <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: F.sm }}>
           <thead>
             <tr style={{ textAlign: 'left' }}>
               <th style={th}>Spend on</th><th style={th}>Use</th><th style={{ ...th, textAlign: 'right' }}>Rate</th>
@@ -45,7 +45,7 @@ export default function CardAdviceCard() {
                 <td style={{ padding: '8px 8px 8px 0', fontWeight: 600 }}>
                   {p.best ? <><CardChip color={p.best.color} name={p.best.name} size={17} />{p.best.name.replace(/ ···\d+$/, '')}
                     {p.best.also.length > 0 && <span style={{ color: T.muted, fontWeight: 400 }}> or {p.best.also.map(n => n.replace(/ ···\d+$/, '')).join(', ')}</span>}
-                    {p.best.note && <div style={{ color: T.muted, fontWeight: 400, fontSize: 11 }}>{p.best.note}{mark(p.best.conf)}</div>}</>
+                    {p.best.note && <div style={{ color: T.muted, fontWeight: 400, fontSize: F.xs }}>{p.best.note}{mark(p.best.conf)}</div>}</>
                     : <span style={{ color: T.muted, fontWeight: 400 }}>no card earns here</span>}
                 </td>
                 <td style={{ padding: 8, textAlign: 'right' }}>{p.best ? pct(p.best.rate) : '—'}</td>
@@ -59,24 +59,24 @@ export default function CardAdviceCard() {
       </div>
 
       {d.exceptions.length > 0 && (
-        <div style={{ fontSize: 12, color: T.muted, marginTop: 12 }}>
+        <div style={{ fontSize: F.sm, color: T.muted, marginTop: 12 }}>
           Exceptions: {d.exceptions.map(e => `${e.merchant} on ${e.card.replace(/ Credit Card$/, '')} (${pct(e.rate)})`).join(' · ')}
         </div>
       )}
 
-      <button onClick={() => setOpen(!open)} style={{ background: 'none', border: 'none', color: T.accent, cursor: 'pointer', fontSize: 12, padding: '10px 0 0' }}>
+      <button onClick={() => setOpen(!open)} style={{ background: 'none', border: 'none', color: T.accent, cursor: 'pointer', fontSize: F.sm, padding: '10px 0 0' }}>
         {open ? 'Hide' : 'Show'} what each card is for, and the assumptions
       </button>
       {open && (
-        <div style={{ marginTop: 10, fontSize: 12.5 }}>
+        <div style={{ marginTop: 10, fontSize: F.sm }}>
           {d.cards.map(c => (
             <div key={c.id} style={{ padding: '7px 0', borderTop: `1px solid ${T.border}` }}>
               <b><CardChip color={c.color} name={c.name} size={17} />{c.name.replace(/ ···\d+$/, '')}</b>
               <span style={{ color: T.muted }}> · {c.best_for.length ? `best for ${c.best_for.join(', ')}` : 'not the best at anything: keep it for its benefits'}</span>
-              {c.note && <div style={{ color: T.muted, fontSize: 11.5 }}>{c.note}</div>}
+              {c.note && <div style={{ color: T.muted, fontSize: F.sm }}>{c.note}</div>}
             </div>
           ))}
-          <div style={{ color: T.muted, fontSize: 11.5, marginTop: 8 }}>
+          <div style={{ color: T.muted, fontSize: F.sm, marginTop: 8 }}>
             Rates are percent of spend in rupees, from each issuer's published terms (marked "assumed" where I had to choose). Values used: {d.assumptions.join('; ')}.
             Monthly caps, milestone bonuses, lounge access and annual fees are not in the rates. Purposes are matched from the merchant name, so an odd one can land in "everything else".
           </div>

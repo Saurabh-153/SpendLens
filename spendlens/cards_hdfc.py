@@ -27,6 +27,8 @@ next statement as part of "previous statement dues".
 import re
 from datetime import datetime
 
+from cards_text import long_date as _long_date, money as _money
+
 DATE_TIME = re.compile(r"^(\d{2}/\d{2}/\d{4})\|\s*(\d{2}:\d{2})\s+(.*)$")
 AMOUNT = re.compile(r"C\s?([\d,]+\.\d{2})")
 # description, optional "+ N" base NeuCoins, optional credit "+", the amount, a trailing category icon
@@ -41,14 +43,6 @@ COINS = re.compile(r"^(\d+)\s+(\d+)\s+(\d+)\s+(\d+)$", re.M)
 def detect(text):
     """An HDFC Bank card statement: names the bank and carries a `dd Mon, yyyy - dd Mon, yyyy` billing period."""
     return "HDFC BANK" in text.upper() and "Billing Period" in text and bool(PERIOD.search(text))
-
-
-def _money(s):
-    return float(s.replace(",", ""))
-
-
-def _long_date(s):
-    return datetime.strptime(s.replace(",", ""), "%d %b %Y").date().isoformat()
 
 
 def _kind(desc, credit):

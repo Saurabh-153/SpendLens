@@ -1,20 +1,14 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { getMix, type MixData } from '../api'
+import { monthYear as monthLabel } from '../dates'
 import { MIX, colorOf } from '../exposure'
 import { displayName } from '../names'
-import { T, fmt } from '../theme'
-import { Card, label } from './ui'
+import { F, T, fmt } from '../theme'
+import { Card, cardTitle, label, swatch } from './ui'
 import { useNarrow } from '../useNarrow'
 
 const GAP = 2
-const monthLabel = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
-const swatch = (c: string) => <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: c, marginRight: 7 }} />
-const title = (t: string, right?: string) => (
-  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 14 }}>
-    <span style={{ ...label, fontSize: 12.5, letterSpacing: 0.8 }}>{t}</span>
-    {right && <span style={{ ...label, fontSize: 10.5 }}>{right}</span>}
-  </div>
-)
+const title = (t: string, note?: string) => cardTitle(t, note, { caps: true })
 const th: React.CSSProperties = { textAlign: 'right', padding: '4px 0 4px 12px', fontWeight: 600 }
 const ratio = (m: Record<string, number>) => MIX.map(e => Math.round(m[e])).join(' / ')
 
@@ -89,11 +83,11 @@ function PathChart({ d }: { d: MixData }) {
           )
         })()}
       </svg>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', fontSize: 12, marginTop: 8 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', fontSize: F.sm, marginTop: 8 }}>
         <span style={{ color: T.muted }}>{monthLabel(pt.date)}:</span>
         {MIX.map(e => <span key={e}>{swatch(colorOf(e))}{e} <b>{pt.rec[e].toFixed(1)}%</b> <span style={{ color: T.muted }}>(target {d.targets[e]}%)</span></span>)}
       </div>
-      <div style={{ fontSize: 11.5, color: T.muted, marginTop: 8 }}>
+      <div style={{ fontSize: F.sm, color: T.muted, marginTop: 8 }}>
         Solid: mix if you follow the suggested SIP split. Faint: mix if SIPs stay as they are. Dashed: target. Where the vertical line crosses each line, the label is the SIP per month for that exposure; hover to move it.
       </div>
     </>
@@ -106,7 +100,7 @@ export default function MixPlan({ beside }: { beside?: ReactNode }) {
   const [d, setD] = useState<MixData | null>(null)
   const [error, setError] = useState('')
   useEffect(() => { getMix().then(setD).catch(e => setError(e.message)) }, [])
-  if (!d) return <>{error && <div style={{ color: T.negative, fontSize: 12.5, marginBottom: 12 }}>{error}</div>}{beside}</>
+  if (!d) return <>{error && <div style={{ color: T.negative, fontSize: F.sm, marginBottom: 12 }}>{error}</div>}{beside}</>
 
   const p = d.plan
   const noSip = d.sip.total <= 0
@@ -134,9 +128,9 @@ export default function MixPlan({ beside }: { beside?: ReactNode }) {
               <div key={e} title={`${e}: ${fmt(d.sip.by[e].amt)} (${d.sip.by[e].pct}%)`} style={{ width: `${d.sip.by[e].pct}%`, background: colorOf(e) }} />
             ))}
           </div>
-          <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 14, fontSize: 12.5 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 14, fontSize: F.sm }}>
             <thead>
-              <tr style={{ color: T.muted, fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0.6 }}>
+              <tr style={{ color: T.muted, fontSize: F.xs, textTransform: 'uppercase', letterSpacing: 0.6 }}>
                 <th style={{ ...th, textAlign: 'left', paddingLeft: 0 }}>Exposure</th><th style={th}>Now</th><th style={th}>Share</th><th style={th}>Suggested</th><th style={th}>Change</th>
               </tr>
             </thead>
@@ -156,9 +150,9 @@ export default function MixPlan({ beside }: { beside?: ReactNode }) {
                   {d.sip.by[e].items.map(i => {
                     const n = displayName(i)
                     return (
-                      <tr key={i.id} style={{ color: T.muted, fontSize: 12 }}>
+                      <tr key={i.id} style={{ color: T.muted, fontSize: F.sm }}>
                         <td style={{ padding: '3px 0 3px 15px', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={i.name}>
-                          {n.name}{n.folio && <span style={{ fontSize: 11 }}> · {n.folio}</span>}
+                          {n.name}{n.folio && <span style={{ fontSize: F.xs }}> · {n.folio}</span>}
                         </td>
                         <td style={{ textAlign: 'right' }}>{fmt(i.amt)}</td>
                         <td style={{ textAlign: 'right' }}>{d.sip.by[e].amt ? Math.round((i.amt / d.sip.by[e].amt) * 100) : 0}%</td>
@@ -170,15 +164,15 @@ export default function MixPlan({ beside }: { beside?: ReactNode }) {
               })}
             </tbody>
           </table>
-          {note && <div style={{ fontSize: 12.5, marginTop: 14, lineHeight: 1.5 }}>{note}</div>}
-          <div style={{ fontSize: 11.5, color: T.muted, marginTop: 8 }}>
+          {note && <div style={{ fontSize: F.sm, marginTop: 14, lineHeight: 1.5 }}>{note}</div>}
+          <div style={{ fontSize: F.sm, color: T.muted, marginTop: 8 }}>
             Nothing is sold: only where new SIPs go changes. SIPs rise {d.stepup}% a year, returns {MIX.map(e => `${e} ${d.returns[e]}%`).join(', ')}. Change the target in Admin → Goals &amp; targets.
           </div>
         </Card>
 
         <Card style={{ padding: 20 }}>
           {title('Path to target', `target ${ratio(d.targets)}`)}
-          {d.path.length > 1 ? <PathChart d={d} /> : <div style={{ fontSize: 12.5, color: T.muted }}>Nothing to chart yet.</div>}
+          {d.path.length > 1 ? <PathChart d={d} /> : <div style={{ fontSize: F.sm, color: T.muted }}>Nothing to chart yet.</div>}
         </Card>
       </div>
 
@@ -189,15 +183,15 @@ export default function MixPlan({ beside }: { beside?: ReactNode }) {
           {title('Forecast', 'if you follow the suggested split')}
           {last && (
             <div style={{ display: 'flex', gap: 28, flexWrap: 'wrap', marginBottom: 14 }}>
-              <div><div style={label}>In {last.year}</div><div style={{ fontFamily: 'var(--font-display, inherit)', fontSize: 24, fontWeight: 700 }}>{fmt(last.total)}</div></div>
-              <div><div style={label}>If SIPs stay as now</div><div style={{ fontFamily: 'var(--font-display, inherit)', fontSize: 24, fontWeight: 700, color: T.muted }}>{fmt(last.current_total)}</div></div>
-              <div><div style={label}>Mix then</div><div style={{ fontFamily: 'var(--font-display, inherit)', fontSize: 24, fontWeight: 700 }}>{ratio(last.pct)}</div></div>
+              <div><div style={label}>In {last.year}</div><div style={{ fontFamily: 'var(--font-display, inherit)', fontSize: F.xl, fontWeight: 700 }}>{fmt(last.total)}</div></div>
+              <div><div style={label}>If SIPs stay as now</div><div style={{ fontFamily: 'var(--font-display, inherit)', fontSize: F.xl, fontWeight: 700, color: T.muted }}>{fmt(last.current_total)}</div></div>
+              <div><div style={label}>Mix then</div><div style={{ fontFamily: 'var(--font-display, inherit)', fontSize: F.xl, fontWeight: 700 }}>{ratio(last.pct)}</div></div>
             </div>
           )}
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, minWidth: 460 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: F.sm, minWidth: 460 }}>
               <thead>
-                <tr style={{ color: T.muted, fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0.6 }}>
+                <tr style={{ color: T.muted, fontSize: F.xs, textTransform: 'uppercase', letterSpacing: 0.6 }}>
                   <th style={{ ...th, textAlign: 'left', paddingLeft: 0 }}>Year</th>
                   {MIX.map(e => <th key={e} style={th}>{e}</th>)}
                   <th style={th}>Total</th><th style={th}>Mix</th><th style={th}>SIPs unchanged</th>
@@ -216,7 +210,7 @@ export default function MixPlan({ beside }: { beside?: ReactNode }) {
               </tbody>
             </table>
           </div>
-          <div style={{ fontSize: 11.5, color: T.muted, marginTop: 10 }}>An estimate from the expected returns set in Admin, not a promise. Re-check every few months as markets move the mix.</div>
+          <div style={{ fontSize: F.sm, color: T.muted, marginTop: 10 }}>An estimate from the expected returns set in Admin, not a promise. Re-check every few months as markets move the mix.</div>
         </Card>
       )}
       {beside}

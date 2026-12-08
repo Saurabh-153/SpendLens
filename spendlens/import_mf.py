@@ -17,19 +17,13 @@ import argparse
 import hashlib
 import json
 import os
-import socket
 import sys
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import mf  # noqa: E402
-
-
-def backend_running(port):
-    with socket.socket() as s:
-        s.settimeout(0.5)
-        return s.connect_ex(("127.0.0.1", port)) == 0
+from cli import owner_of_import, require_backend_stopped  # noqa: E402
 
 
 def sha256_of(path):
@@ -104,24 +98,16 @@ def main(argv=None):
                     help="after importing, delete the source PDF / Excel files the database now holds")
     ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", 5000)))
     args = ap.parse_args(argv)
-    if backend_running(args.port):
-        raise SystemExit(f"The backend is running on port {args.port}. Stop it first, then run this again.")
+    require_backend_stopped(args.port)
 
     import envlocal
     envlocal.load()
     from db import failover
     from db.engine import SessionLocal
-    from db.models import User
 
     failover.startup()
     try:
-        with SessionLocal() as s:
-            q = s.query(User).filter(User.email == args.email.strip().lower()) if args.email else \
-                s.query(User).filter(User.role == "admin").order_by(User.id)
-            user = q.first()
-            if user is None:
-                raise SystemExit(f"No user {args.email}" if args.email else "No admin user yet: start the app once first")
-            uid, email = user.id, user.email
+        uid, email = owner_of_import(args.email)
         print(f"Importing for {email}")
         with SessionLocal() as s:
             s.info["user_id"] = uid

@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { requestAccess, type ModuleId } from '../api'
 import { useAuth } from '../auth'
-import { T } from '../theme'
+import { F, T } from '../theme'
 import { btn, card, input } from './ui'
+import { IconClock, IconLock } from './icons'
 
 const fmtDate = (s: string) => s.slice(0, 10)
 
@@ -25,17 +26,17 @@ export default function LockedModule({ module }: { module: ModuleId }) {
   return (
     <div style={{ display: 'flex', justifyContent: 'center', padding: '60px 20px' }}>
       <div style={{ ...card, padding: 28, width: 440, maxWidth: '100%', textAlign: 'center' }}>
-        <div style={{ fontSize: 40 }}>🔒</div>
-        <h2 style={{ fontSize: 20, fontWeight: 700, margin: '8px 0 6px' }}>{info?.label ?? module} is not enabled</h2>
-        <p style={{ color: T.muted, fontSize: 13, lineHeight: 1.5, marginBottom: 18 }}>{info?.description}</p>
+        <div style={{ color: T.muted }}><IconLock size={40} /></div>
+        <h2 style={{ fontSize: F.lg, fontWeight: 700, margin: '8px 0 6px' }}>{info?.label ?? module} is not enabled</h2>
+        <p style={{ color: T.muted, fontSize: F.sm, lineHeight: 1.5, marginBottom: 18 }}>{info?.description}</p>
         {pending ? (
-          <p style={{ fontSize: 13.5 }}>⏳ Your request from {fmtDate(pending.created_at)} is waiting for an admin to approve it.</p>
+          <p style={{ fontSize: F.md }}><IconClock size={15} style={{ marginRight: 6 }} />Your request from {fmtDate(pending.created_at)} is waiting for an admin to approve it.</p>
         ) : (
           <>
-            {last && <p style={{ color: T.warn, fontSize: 12.5, marginBottom: 12 }}>Your last request was declined{last.decision_note ? `: ${last.decision_note}` : '.'}</p>}
+            {last && <p style={{ color: T.warn, fontSize: F.sm, marginBottom: 12 }}>Your last request was declined{last.decision_note ? `: ${last.decision_note}` : '.'}</p>}
             <textarea style={{ ...input, minHeight: 64, resize: 'vertical', marginBottom: 12 }} placeholder="Why do you need it? (optional)" maxLength={500}
               value={note} onChange={e => setNote(e.target.value)} />
-            {error && <p style={{ color: T.danger, fontSize: 12.5, marginBottom: 12 }}>{error}</p>}
+            {error && <p style={{ color: T.danger, fontSize: F.sm, marginBottom: 12 }}>{error}</p>}
             <button style={{ ...btn(true), width: '100%', opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={send}>Request access</button>
           </>
         )}

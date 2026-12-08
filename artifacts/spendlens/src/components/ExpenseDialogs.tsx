@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { GridCategory, GridEntry, Subcategory } from '../api'
-import { MONTHS, T, fmtFull } from '../theme'
+import { F, MONTHS, T, fmtFull } from '../theme'
 import { btn, Field, input, label, Modal } from './ui'
 
 const subsFor = (subs: Subcategory[], categoryId: number, keepIds: (number | null)[] = []) =>
@@ -48,7 +48,7 @@ export function CellEditor({ category, day, month, entries, subs, subId, onClose
             <div>
               {!isSubCell && <SubSelect value={l.subcategory_id} onChange={v => patch(i, { subcategory_id: v })}
                 options={subsFor(subs, category.id, [l.subcategory_id])} />}
-              <input style={{ ...input, marginTop: isSubCell ? 0 : 6, fontSize: 12 }} placeholder="Note (optional)" value={l.note}
+              <input style={{ ...input, marginTop: isSubCell ? 0 : 6, fontSize: F.sm }} placeholder="Note (optional)" value={l.note}
                 onChange={e => patch(i, { note: e.target.value })} />
             </div>
             <input style={input} type="number" step="any" placeholder="₹" autoFocus={i === 0} value={l.amount}
@@ -57,15 +57,15 @@ export function CellEditor({ category, day, month, entries, subs, subId, onClose
               onClick={() => setLines(ls => (ls.length > 1 ? ls.filter((_, j) => j !== i) : [{ id: null, subcategory_id: subId ?? null, amount: '', note: '' }]))}>×</button>
           </div>
         ))}
-        <button type="button" style={{ ...btn(), fontSize: 12, padding: '5px 10px', marginBottom: 14 }}
+        <button type="button" style={{ ...btn(), fontSize: F.sm, padding: '5px 10px', marginBottom: 14 }}
           onClick={() => setLines(ls => [...ls, { id: null, subcategory_id: subId ?? null, amount: '', note: '' }])}>+ Add line</button>
         {!isSubCell && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, fontSize: 13 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, fontSize: F.sm }}>
             <span style={{ ...label }}>Day total</span>
             <b>{total < 0 ? '-' : ''}{fmtFull(total)}</b>
           </div>
         )}
-        <div style={{ fontSize: 11.5, color: T.muted, marginBottom: 12 }}>Lines with no amount are removed; clearing every line empties the cell.</div>
+        <div style={{ fontSize: F.sm, color: T.muted, marginBottom: 12 }}>Lines with no amount are removed; clearing every line empties the cell.</div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
           <button type="button" style={btn()} onClick={onClose}>Cancel</button>
           <button type="submit" style={btn(true)}>Save</button>
@@ -118,12 +118,12 @@ export function AddDialog({ cats, subs, days, defaultDay, initialCat, initialSub
         </div>
         <Field name="Note (optional)"><input style={input} value={note} onChange={e => setNote(e.target.value)} /></Field>
         {count > 1 && (
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: T.muted, marginBottom: 10 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: F.sm, color: T.muted, marginBottom: 10 }}>
             <input type="checkbox" checked={replace} onChange={e => setReplace(e.target.checked)} />
             Replace existing {sub == null ? 'entries' : 'entries of this sub-category'} on those days (otherwise add on top)
           </label>
         )}
-        <div style={{ fontSize: 12, color: valid ? T.muted : T.negative, marginBottom: 12, minHeight: 16 }}>
+        <div style={{ fontSize: F.sm, color: valid ? T.muted : T.negative, marginBottom: 12, minHeight: 16 }}>
           {!range ? `Enter a day 1-${days}, or a range like 5-12` : valid ? `${count} day${count > 1 ? 's' : ''} × ${fmtFull(amt)} = ${fmtFull(amt * count)}` : ''}
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>

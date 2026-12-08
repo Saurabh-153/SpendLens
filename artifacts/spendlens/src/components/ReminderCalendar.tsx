@@ -4,9 +4,9 @@ import {
   type OccurrenceState, type Reminder, type ReminderCalendar as CalendarData, type ReminderCategory, type ReminderOccurrence, type ReminderSuggestion,
   type CalendarTracker, type Holiday, type Vacation,
 } from '../api'
+import { pad } from '../dates'
 import { currentMonth, monthLabel, shiftMonth } from '../months'
-import { MONTHS, T, fmtFull } from '../theme'
-import MonthPicker from './MonthPicker'
+import { F, MONTHS, T, fmtFull } from '../theme'
 import ReminderEditor from './ReminderEditor'
 import SipEditor from './SipEditor'
 import { TrackerManager } from './TrackerEditor'
@@ -15,7 +15,6 @@ import VacationEditor from './VacationEditor'
 import { REMINDER_PALETTE, ord, vacationRange } from './reminderUi'
 import { btn, card, Modal, smallBtn } from './ui'
 
-const pad = (n: number) => String(n).padStart(2, '0')
 const HIDDEN_KEY = 'spendlens.reminderHidden'
 const TRACKER_HIDDEN_KEY = 'spendlens.trackerHidden'
 const DRAG_TYPE = 'application/x-spendlens-reminder'
@@ -80,13 +79,8 @@ function Marker({ state, colour }: { state: OccurrenceState; colour: string }) {
 }
 
 /** The reminders calendar: a Monday-first month grid, a day panel, and the side cards (coming up, found in history, subscribe). */
-/** `month` / `onMonth`: when the page owns the month (the Expense page's bar), the calendar follows it and hides its own picker. */
-export default function ReminderCalendar({ headerExtra, month: shared, onMonth, bar }: {
-  headerExtra?: ReactNode; month?: string; onMonth?: (m: string) => void
-  bar?: (right: ReactNode) => ReactNode   // the page's month bar; the calendar's actions go on its right
-}) {
-  const [own, setOwn] = useState(currentMonth)
-  const month = shared ?? own
+/** The page owns the month; `bar` draws its month bar with the calendar's actions on the right. */
+export default function ReminderCalendar({ month, bar }: { month: string; bar: (right: ReactNode) => ReactNode }) {
   const [data, setData] = useState<CalendarData | null>(null)
   const [nextData, setNextData] = useState<CalendarData | null>(null)
   const [cats, setCats] = useState<ReminderCategory[]>([])
@@ -128,7 +122,6 @@ export default function ReminderCalendar({ headerExtra, month: shared, onMonth, 
     try { await p; setMsg(ok ? { text: ok } : null); await load() } catch (e) { setMsg({ text: (e as Error).message, error: true }) }
   }
 
-  const changeMonth = (m: string) => (onMonth ?? setOwn)(m)
   const firstMonth = useRef(month)
   useEffect(() => {   // a new month opens on today, or on the 1st
     if (firstMonth.current === month) return
@@ -307,7 +300,7 @@ export default function ReminderCalendar({ headerExtra, month: shared, onMonth, 
   const pill = (active: boolean, colour: string, text: string, onClick: () => void, title?: string, disabled?: boolean, square?: boolean) => (
     <button key={`${square ? 't' : 'c'}-${text}`} type="button" onClick={onClick} aria-pressed={active} disabled={disabled} title={title}
       style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: `1px solid ${T.border}`, background: T.surface, color: T.text, borderRadius: 999,
-        padding: '6px 12px', fontSize: 12.5, fontWeight: 500, cursor: disabled ? 'not-allowed' : 'pointer', opacity: active ? 1 : 0.5 }}>
+        padding: '6px 12px', fontSize: F.sm, fontWeight: 500, cursor: disabled ? 'not-allowed' : 'pointer', opacity: active ? 1 : 0.5 }}>
       <i style={{ width: 9, height: 9, borderRadius: square ? 2 : '50%', background: active ? colour : 'transparent', boxShadow: active ? undefined : `inset 0 0 0 1.5px ${colour}` }} />
       {text}
     </button>
@@ -315,24 +308,15 @@ export default function ReminderCalendar({ headerExtra, month: shared, onMonth, 
 
   const actions = (
     <>
-      {msg && <span role={msg.error ? 'alert' : 'status'} style={{ fontSize: 12.5, color: msg.error ? T.negative : T.positive }}>{msg.text}</span>}
+      {msg && <span role={msg.error ? 'alert' : 'status'} style={{ fontSize: F.sm, color: msg.error ? T.negative : T.positive }}>{msg.text}</span>}
       <button style={btn()} onClick={() => setManage(true)}>Manage trackers</button>
       <button style={btn(true)} onClick={() => setEditor({ reminder: null, day: selDay })}>+ Add reminder</button>
     </>
   )
   return (
     <>
-    {bar?.(actions)}
-    <div style={{ padding: bar ? '14px 24px 20px' : '20px 24px' }}>
-      {!bar && (
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 14, flexWrap: 'wrap' }}>
-          {headerExtra}
-          {!shared && <MonthPicker month={month} onChange={changeMonth} />}
-          <div style={{ flex: 1 }} />
-          {actions}
-        </div>
-      )}
-
+    {bar(actions)}
+    <div style={{ padding: '14px 24px 20px' }}>
       <TrackerKpis trackers={trackers} />
 
       <div role="group" aria-label="Show" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
@@ -348,8 +332,8 @@ export default function ReminderCalendar({ headerExtra, month: shared, onMonth, 
       <div className="rc-layout">
         <section aria-label={monthLabel(month)} style={{ ...card, overflow: 'hidden' }}>
           <div className="rc-grid">
-            {WEEKDAYS.map(d => <div key={d} style={{ padding: 8, fontSize: 11, letterSpacing: 0.6, textTransform: 'uppercase', color: T.muted, borderBottom: `1px solid ${T.border}` }}>{d}</div>)}
-            <div className="rc-rail" style={{ padding: 8, fontSize: 11, letterSpacing: 0.6, textTransform: 'uppercase', color: T.muted, borderBottom: `1px solid ${T.border}`, textAlign: 'right' }}>Out</div>
+            {WEEKDAYS.map(d => <div key={d} style={{ padding: 8, fontSize: F.xs, letterSpacing: 0.6, textTransform: 'uppercase', color: T.muted, borderBottom: `1px solid ${T.border}` }}>{d}</div>)}
+            <div className="rc-rail" style={{ padding: 8, fontSize: F.xs, letterSpacing: 0.6, textTransform: 'uppercase', color: T.muted, borderBottom: `1px solid ${T.border}`, textAlign: 'right' }}>Out</div>
             {Array.from({ length: weeks }, (_, w) => (
               <WeekRow key={w} week={w} first={first} monthDays={monthDays} byDay={byDay} catById={catById} selDay={selDay} todayDay={todayDay}
                 nudgeShown={nudgeShown} logged={logged} todayIso={todayIso} month={month} dayInfo={dayInfo} sum={weekSums[w]} maxSum={maxSum} onSelect={setSelDay}
@@ -359,7 +343,7 @@ export default function ReminderCalendar({ headerExtra, month: shared, onMonth, 
 
           <div style={{ borderTop: `1px solid ${T.border}`, padding: '14px 16px 16px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 6 }}>
-              <h3 style={{ fontSize: 16, flex: 1, minWidth: 160 }}>
+              <h3 style={{ fontSize: F.lg, flex: 1, minWidth: 160 }}>
                 {FULL_WEEKDAYS[selDate.getDay()]} {selDay} {monthLabel(month).split(' ')[0]}{selDay === todayDay ? ' · today' : ''}{selTotal ? ` · ${fmtFull(selTotal)} going out` : ''}
               </h3>
               <button style={smallBtn} onClick={() => setVacEditor({ vacation: null, from: selIso })}>+ Add vacation</button>
@@ -370,23 +354,23 @@ export default function ReminderCalendar({ headerExtra, month: shared, onMonth, 
                 {selInfo.hols.map((h, i) => (
                   <div key={`${h.country}-${h.name}`} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderTop: i ? `1px solid ${T.border}` : undefined }}>
                     <i style={{ width: 12, height: 12, borderRadius: 3, flexShrink: 0, background: `color-mix(in srgb, ${holColour(h)} 35%, transparent)`, boxShadow: `inset 0 0 0 1.5px ${holColour(h)}` }} />
-                    <div style={{ flex: 1, minWidth: 0, fontSize: 13.5 }}>{h.name}</div>
-                    <div style={{ fontSize: 12, color: T.muted }}>{holCountry(h)} holiday</div>
+                    <div style={{ flex: 1, minWidth: 0, fontSize: F.md }}>{h.name}</div>
+                    <div style={{ fontSize: F.sm, color: T.muted }}>{holCountry(h)} holiday</div>
                   </div>
                 ))}
                 {selInfo.vacs.map((v, i) => (
                   <div key={v.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderTop: i || selInfo.hols.length ? `1px solid ${T.border}` : undefined }}>
                     <i style={{ width: 12, height: 12, borderRadius: 3, flexShrink: 0, background: `color-mix(in srgb, ${v.color} 35%, transparent)`, boxShadow: `inset 0 0 0 1.5px ${v.color}` }} />
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 13.5 }}>{v.name}</div>
-                      <div style={{ fontSize: 12, color: T.muted }}>Vacation · {vacationRange(v.start_date, v.end_date)}</div>
+                      <div style={{ fontSize: F.md }}>{v.name}</div>
+                      <div style={{ fontSize: F.sm, color: T.muted }}>Vacation · {vacationRange(v.start_date, v.end_date)}</div>
                     </div>
                     <button style={smallBtn} onClick={() => setVacEditor({ vacation: v })}>Edit</button>
                   </div>
                 ))}
               </div>
             )}
-            {selItems.length === 0 && <div style={{ fontSize: 12, color: T.muted, lineHeight: 1.55 }}>Nothing due.{nudgeShown ? ` The ${data?.nudge.time} nudge still asks you to log the day.` : ''}</div>}
+            {selItems.length === 0 && <div style={{ fontSize: F.sm, color: T.muted, lineHeight: 1.55 }}>Nothing due.{nudgeShown ? ` The ${data?.nudge.time} nudge still asks you to log the day.` : ''}</div>}
             {selItems.map((o, i) => {
               const cat = catById.get(o.category_id), stored = storedFor(o), src = sourceText(o)
               const funds = o.sources?.length ? [...o.sources.reduce((m, s) => m.set(s.label, (m.get(s.label) ?? 0) + s.amount), new Map<string, number>())] : []
@@ -395,17 +379,17 @@ export default function ReminderCalendar({ headerExtra, month: shared, onMonth, 
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <Marker state={o.state} colour={cat?.color ?? T.muted} />
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 13.5 }}>{o.name}</div>
-                      <div style={{ fontSize: 12, color: T.muted }}>
+                      <div style={{ fontSize: F.md }}>{o.name}</div>
+                      <div style={{ fontSize: F.sm, color: T.muted }}>
                         {[funds.length ? cat?.name : o.note || cat?.name, o.estimated ? 'estimated' : '', o.moved ? 'moved for this month only' : '', src].filter(Boolean).join(' · ')}
                       </div>
                     </div>
-                    {o.amount > 0 && <div style={{ fontSize: 13, fontVariantNumeric: 'tabular-nums' }}>{o.estimated ? '~' : ''}{fmtFull(o.amount)}</div>}
+                    {o.amount > 0 && <div style={{ fontSize: F.sm, fontVariantNumeric: 'tabular-nums' }}>{o.estimated ? '~' : ''}{fmtFull(o.amount)}</div>}
                     {stored && <button style={smallBtn} onClick={() => setEditor({ reminder: stored })}>Edit</button>}
                     {o.auto && o.sources?.length ? <button style={smallBtn} onClick={() => setSipEdit(o)}>Edit</button> : null}
                   </div>
                   {funds.length > 1 && (
-                    <div style={{ margin: '6px 0 2px 22px', fontSize: 12.5 }}>
+                    <div style={{ margin: '6px 0 2px 22px', fontSize: F.sm }}>
                       {funds.map(([label, amount]) => (
                         <div key={label} style={{ display: 'flex', gap: 10, padding: '2px 0' }}>
                           <span style={{ flex: 1, minWidth: 0, color: T.muted }}>{label}</span>
@@ -418,14 +402,14 @@ export default function ReminderCalendar({ headerExtra, month: shared, onMonth, 
               )
             })}
             {nudgeShown && selIso <= todayIso && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: selItems.length ? `1px solid ${T.border}` : undefined, fontSize: 13 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: selItems.length ? `1px solid ${T.border}` : undefined, fontSize: F.sm }}>
                 <i style={{ width: 9, height: 9, borderRadius: '50%', margin: '0 1.5px', flexShrink: 0, background: logged.has(selDay) ? NUDGE_COLOUR : 'transparent', boxShadow: `inset 0 0 0 1.5px ${NUDGE_COLOUR}` }} />
                 {logged.has(selDay) ? 'Day logged' : 'Nothing logged this day'}
               </div>
             )}
           </div>
 
-          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', padding: '10px 16px 14px', color: T.muted, fontSize: 12, borderTop: `1px solid ${T.border}` }}>
+          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', padding: '10px 16px 14px', color: T.muted, fontSize: F.sm, borderTop: `1px solid ${T.border}` }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Marker state="done" colour={T.muted} /> a matching expense was logged</span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Marker state="up" colour={T.muted} /> coming up</span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Marker state="missing" colour={T.warn} /> due, nothing logged</span>
@@ -441,32 +425,32 @@ export default function ReminderCalendar({ headerExtra, month: shared, onMonth, 
 
         <aside style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <SideCard title="Coming up" hint="Next 14 days, money going out.">
-            {!todayDay && <div style={{ fontSize: 12, color: T.muted }}>Switch to the current month to see what is coming up.</div>}
-            {todayDay > 0 && upcoming.length === 0 && <div style={{ fontSize: 12, color: T.muted }}>Nothing due in the next two weeks.</div>}
+            {!todayDay && <div style={{ fontSize: F.sm, color: T.muted }}>Switch to the current month to see what is coming up.</div>}
+            {todayDay > 0 && upcoming.length === 0 && <div style={{ fontSize: F.sm, color: T.muted }}>Nothing due in the next two weeks.</div>}
             {upcoming.map(({ o, date }, i) => {
               const diff = Math.round((date.getTime() - new Date(Number(todayIso.slice(0, 4)), Number(todayIso.slice(5, 7)) - 1, Number(todayIso.slice(8))).getTime()) / 86400000)
               return (
                 <div key={`${date.getTime()}-${o.key}`} style={{ display: 'grid', gridTemplateColumns: '42px 1fr auto', gap: 10, alignItems: 'center', padding: '7px 0', borderTop: i ? `1px solid ${T.border}` : undefined }}>
-                  <div style={{ fontSize: 11, color: T.muted, textAlign: 'center', lineHeight: 1.3 }}>
-                    <b style={{ display: 'block', fontSize: 15, color: T.text }}>{date.getDate()}</b>{diff === 0 ? 'today' : `in ${diff}d`}
+                  <div style={{ fontSize: F.xs, color: T.muted, textAlign: 'center', lineHeight: 1.3 }}>
+                    <b style={{ display: 'block', fontSize: F.md, color: T.text }}>{date.getDate()}</b>{diff === 0 ? 'today' : `in ${diff}d`}
                   </div>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 500 }}>{o.name}</div>
-                    <div style={{ fontSize: 11.5, color: T.muted }}>{catById.get(o.category_id)?.name}</div>
+                    <div style={{ fontSize: F.sm, fontWeight: 500 }}>{o.name}</div>
+                    <div style={{ fontSize: F.sm, color: T.muted }}>{catById.get(o.category_id)?.name}</div>
                   </div>
-                  <div style={{ fontSize: 13, fontVariantNumeric: 'tabular-nums' }}>{o.estimated ? '~' : ''}{fmtFull(o.amount)}</div>
+                  <div style={{ fontSize: F.sm, fontVariantNumeric: 'tabular-nums' }}>{o.estimated ? '~' : ''}{fmtFull(o.amount)}</div>
                 </div>
               )
             })}
           </SideCard>
 
           <SideCard title="Found in your history" hint="These repeat every month. Keep the ones you want as reminders.">
-            {historyRows.length === 0 && <div style={{ fontSize: 12, color: T.muted }}>No repeating expenses found yet.</div>}
+            {historyRows.length === 0 && <div style={{ fontSize: F.sm, color: T.muted }}>No repeating expenses found yet.</div>}
             {historyRows.map((row, i) => (
               <div key={row.key} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderTop: i ? `1px solid ${T.border}` : undefined }}>
-                <div style={{ flex: 1, minWidth: 0, fontSize: 13 }}>
+                <div style={{ flex: 1, minWidth: 0, fontSize: F.sm }}>
                   {row.name}
-                  <div style={{ fontSize: 11.5, color: T.muted }}>{row.detail}</div>
+                  <div style={{ fontSize: F.sm, color: T.muted }}>{row.detail}</div>
                 </div>
                 <button aria-pressed={!!row.kept} style={{ ...smallBtn, ...(row.kept ? { background: T.accent, borderColor: T.accent, color: '#fff' } : {}) }}
                   onClick={() => (row.kept ? run(deleteReminder(row.kept.id), `${row.name} removed from reminders`) : keep(row.suggestion!))}>
@@ -477,12 +461,12 @@ export default function ReminderCalendar({ headerExtra, month: shared, onMonth, 
           </SideCard>
 
           <SideCard title="Subscribe" hint="Add this link once in Apple Calendar, Outlook or Google Calendar. It follows the toggles above.">
-            <div ref={urlRef} style={{ fontFamily: 'ui-monospace, monospace', fontSize: 11.5, background: T.surface2, border: `1px solid ${T.border}`, borderRadius: 8, padding: '9px 10px', wordBreak: 'break-all', lineHeight: 1.5 }}>{feedUrl}</div>
+            <div ref={urlRef} style={{ fontFamily: 'ui-monospace, monospace', fontSize: F.sm, background: T.surface2, border: `1px solid ${T.border}`, borderRadius: 8, padding: '9px 10px', wordBreak: 'break-all', lineHeight: 1.5 }}>{feedUrl}</div>
             <div style={{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'center' }}>
               <button style={btn(true)} onClick={copy}>Copy link</button>
-              <span aria-live="polite" style={{ fontSize: 12, color: T.muted }}>{copied}</span>
+              <span aria-live="polite" style={{ fontSize: F.sm, color: T.muted }}>{copied}</span>
             </div>
-            <div style={{ fontSize: 11.5, color: T.muted, lineHeight: 1.55, marginTop: 8 }}>
+            <div style={{ fontSize: F.sm, color: T.muted, lineHeight: 1.55, marginTop: 8 }}>
               Evening nudge at {data?.nudge.time ?? '21:00'}. Google Calendar only reads public links, so for Google import the downloaded file instead.
             </div>
           </SideCard>
@@ -504,10 +488,10 @@ export default function ReminderCalendar({ headerExtra, month: shared, onMonth, 
       {manage && <TrackerManager onClose={() => setManage(false)} onChanged={text => { setMsg({ text }); load() }} />}
       {moving && (
         <Modal title={`Move ${moving.occ.name} to ${moving.day} ${MONTHS[Number(month.slice(5)) - 1].slice(0, 3)}`} onClose={() => setMoving(null)}>
-          <p style={{ fontSize: 13, color: T.muted, lineHeight: 1.55, marginBottom: 14 }}>
+          <p style={{ fontSize: F.sm, color: T.muted, lineHeight: 1.55, marginBottom: 14 }}>
             Move it to the {ord(moving.day)} from now on, or only for {monthLabel(month)}? A move for one month leaves the usual day as it is.
           </p>
-          {moving.error && <div role="alert" style={{ color: T.negative, fontSize: 12.5, marginBottom: 10 }}>{moving.error}</div>}
+          {moving.error && <div role="alert" style={{ color: T.negative, fontSize: F.sm, marginBottom: 10 }}>{moving.error}</div>}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
             <button type="button" style={btn()} onClick={() => setMoving(null)}>Cancel</button>
             <button type="button" style={btn()} disabled={moving.busy} onClick={() => confirmMove('month')}>Only {MONTHS[Number(month.slice(5)) - 1]}</button>
@@ -523,8 +507,8 @@ export default function ReminderCalendar({ headerExtra, month: shared, onMonth, 
 function SideCard({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
     <section style={{ ...card, padding: '14px 16px' }}>
-      <h2 style={{ fontSize: 16, marginBottom: 2 }}>{title}</h2>
-      <p style={{ color: T.muted, fontSize: 12.5, margin: '2px 0 10px', lineHeight: 1.5 }}>{hint}</p>
+      <h2 style={{ fontSize: F.lg, marginBottom: 2 }}>{title}</h2>
+      <p style={{ color: T.muted, fontSize: F.sm, margin: '2px 0 10px', lineHeight: 1.5 }}>{hint}</p>
       {children}
     </section>
   )
@@ -559,7 +543,7 @@ function WeekRow({ week, first, monthDays, byDay, catById, selDay, todayDay, nud
             title={names.length ? names.join('\n') : undefined}
             style={tint ? ({ '--rc-tint': tint } as CSSProperties) : undefined}
             aria-label={`${d} ${monthLabel(month)}, ${items.length} reminder${items.length === 1 ? '' : 's'}${names.length ? `, ${names.join(', ')}` : ''}`}>
-            <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, color: T.muted, fontVariantNumeric: 'tabular-nums' }}>
+            <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: F.sm, color: T.muted, fontVariantNumeric: 'tabular-nums' }}>
               {isToday ? <b style={{ background: T.accent, color: '#fff', borderRadius: 999, padding: '1px 7px', fontWeight: 500 }}>{d}</b> : <span>{d}</span>}
               {nudgeShown && (past || isToday) && (
                 <span className={isToday ? 'rc-pulse' : undefined} aria-hidden="true"
@@ -586,12 +570,12 @@ function WeekRow({ week, first, monthDays, byDay, catById, selDay, todayDay, nud
                     style={{ background: `${colour}24`, boxShadow: o.state === 'missing' ? `inset 0 0 0 1px ${T.warn}` : undefined }}>
                     <Marker state={o.state} colour={colour} />
                     <span className="rc-chip-name">{o.name}</span>
-                    {o.moved && <span title="Moved for this month only" aria-label="Moved for this month only" style={{ fontSize: 10, color: T.muted }}>↷</span>}
+                    {o.moved && <span title="Moved for this month only" aria-label="Moved for this month only" style={{ fontSize: F.xs, color: T.muted }}>↷</span>}
                     {o.amount > 0 && <span className="rc-chip-amt">{o.estimated ? '~' : ''}{fmtFull(o.amount)}</span>}
                   </span>
                 )
               })}
-              {items.length > 3 && <span style={{ fontSize: 11, color: T.muted, paddingLeft: 6 }}>+{items.length - 3} more</span>}
+              {items.length > 3 && <span style={{ fontSize: F.xs, color: T.muted, paddingLeft: 6 }}>+{items.length - 3} more</span>}
             </span>
             {tick.trackers.length > 0 && (
               <span className="rc-ticks">
@@ -615,20 +599,20 @@ function WeekRow({ week, first, monthDays, byDay, catById, selDay, todayDay, nud
       <div className="rc-rail" style={{ borderTop: `1px solid ${T.border}`, padding: 8, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 6, alignItems: 'flex-end' }}>
         {sum > 0 ? (
           <>
-            <b style={{ fontSize: 11.5, fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>{fmtFull(sum)}</b>
+            <b style={{ fontSize: F.sm, fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>{fmtFull(sum)}</b>
             <span style={{ width: '100%', height: 5, borderRadius: 3, background: T.surface2, overflow: 'hidden' }}>
               <i style={{ display: 'block', height: '100%', width: `${Math.round((sum / maxSum) * 100)}%`, background: T.accent, borderRadius: 3 }} />
             </span>
           </>
-        ) : <b style={{ fontSize: 11.5, fontWeight: 400, color: T.muted }}>–</b>}
-        <small style={{ color: T.muted, fontSize: 10, letterSpacing: 0.5, textTransform: 'uppercase' }}>week {week + 1}</small>
+        ) : <b style={{ fontSize: F.sm, fontWeight: 400, color: T.muted }}>–</b>}
+        <small style={{ color: T.muted, fontSize: F.xs, letterSpacing: 0.5, textTransform: 'uppercase' }}>week {week + 1}</small>
         {tick.trackers.map(t => {
           const w = t.kpi.per_week.find(x => x.start_day <= rowStart && rowStart <= x.end_day)
           if (!w) return null
           const met = w.goal > 0 && w.done >= w.goal
           return (
             <span key={t.id} title={`${t.name}: ${w.done} of ${w.goal} this week`}
-              style={{ display: 'flex', alignItems: 'center', gap: 5, width: '100%', fontSize: 11, fontVariantNumeric: 'tabular-nums' }}>
+              style={{ display: 'flex', alignItems: 'center', gap: 5, width: '100%', fontSize: F.xs, fontVariantNumeric: 'tabular-nums' }}>
               <i style={{ width: 8, height: 8, borderRadius: 2, background: t.color, flexShrink: 0 }} />
               <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: T.muted }}>{t.name}</span>
               <span style={{ color: met ? T.positive : T.text, fontWeight: met ? 600 : 400 }}>{w.done}/{w.goal}</span>

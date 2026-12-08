@@ -3,8 +3,9 @@ import {
   compareDatabases, getDbHistory, getDbOverview, switchDatabase,
   type Abnormality, type DbCard, type DbHistory, type DbKind, type DbOverview, type DbTableRow, type SyncRun,
 } from '../../api'
-import { T } from '../../theme'
-import { AdminHeader, btn, Card, label, Modal } from '../ui'
+import { ago, dateTime as when } from '../../dates'
+import { F, T } from '../../theme'
+import { AdminHeader, btn, Card, label, Modal, LoadState } from '../ui'
 
 const NAME: Record<DbKind, string> = { postgresql: 'PostgreSQL', sqlite: 'SQLite' }
 const TRIGGER: Record<string, string> = {
@@ -19,15 +20,6 @@ const LEVEL: Record<Abnormality['level'], { colour: string; icon: string; word: 
 const n = (v: number | null | undefined) => (v == null ? '–' : v.toLocaleString('en-IN'))
 const dir = (d: string) => d.replace('postgresql', 'PostgreSQL').replace('sqlite', 'SQLite').replace('→', ' → ')
 
-function ago(iso: string | null | undefined): string {
-  if (!iso) return 'never'
-  const s = (Date.now() - new Date(iso).getTime()) / 1000
-  if (s < 60) return 'just now'
-  if (s < 3600) return `${Math.round(s / 60)} min ago`
-  if (s < 86400) return `${Math.round(s / 3600)} h ago`
-  return when(iso)
-}
-const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 const size = (b: number | null | undefined) => (b == null ? '–' : b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.round(b / 1024)} KB`)
 const changeText = (r: Pick<SyncRun, 'rows_added' | 'rows_changed' | 'rows_removed' | 'tables_changed'>) => {
   if (r.tables_changed == null) return 'first copy: the starting point'
@@ -37,18 +29,18 @@ const changeText = (r: Pick<SyncRun, 'rows_added' | 'rows_changed' | 'rows_remov
 }
 
 const pill = (colour: string): CSSProperties => ({
-  display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600, fontSize: 12.5, padding: '3px 10px', borderRadius: 999,
+  display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600, fontSize: F.sm, padding: '3px 10px', borderRadius: 999,
   color: colour, background: `${colour}1f`,
 })
 const th: CSSProperties = { ...label, textAlign: 'left', padding: '6px 10px', whiteSpace: 'nowrap' }
-const td: CSSProperties = { padding: '7px 10px', borderTop: `1px solid ${T.hairline}`, whiteSpace: 'nowrap', fontSize: 13 }
+const td: CSSProperties = { padding: '7px 10px', borderTop: `1px solid ${T.hairline}`, whiteSpace: 'nowrap', fontSize: F.sm }
 const num: CSSProperties = { ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }
 
 function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
     <Card style={{ padding: '14px 16px' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
-        <div style={{ fontWeight: 700, fontSize: 15, flex: 1 }}>{title}</div>
+        <div style={{ fontWeight: 700, fontSize: F.md, flex: 1 }}>{title}</div>
         {aside}
       </div>
       {children}
@@ -92,15 +84,15 @@ export default function Database() {
     finally { setBusy(null); load() }
   }
 
-  if (!ov) return <div style={{ color: msg?.error ? T.negative : T.muted, fontSize: 13 }}>{msg?.text ?? 'Loading…'}</div>
+  if (!ov) return <LoadState kind="panel" error={msg?.error ? msg.text : null} />
 
   if (!ov.can_switch || !ov.kpis) {
     return (
       <div>
         <AdminHeader title="Database" hint="Where your data lives." />
         <Card style={{ padding: '16px 18px' }}>
-          <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 6 }}>Running on SQLite only</div>
-          <div style={{ fontSize: 13, color: T.muted, lineHeight: 1.6 }}>
+          <div style={{ fontSize: F.md, fontWeight: 600, marginBottom: 6 }}>Running on SQLite only</div>
+          <div style={{ fontSize: F.sm, color: T.muted, lineHeight: 1.6 }}>
             PostgreSQL isn't set up. Add <code>DATABASE_URL</code> to <code>.env.local</code> in the project folder and restart
             the server to use it as the main database, with SQLite kept as a checked copy.
           </div>
@@ -130,9 +122,9 @@ export default function Database() {
             onClick={() => setConfirm(other)}>{busy === 'switch' || ov.switching ? 'Switching…' : `Make ${NAME[other]} the main database`}</button>
         </div>} />
 
-      {msg && <div role="status" style={{ fontSize: 13, color: msg.error ? T.negative : T.positive }}>{msg.text}</div>}
+      {msg && <div role="status" style={{ fontSize: F.sm, color: msg.error ? T.negative : T.positive }}>{msg.text}</div>}
 
-      <Card style={{ padding: '11px 16px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 13.5 }}>
+      <Card style={{ padding: '11px 16px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: F.md }}>
         <span style={pill(status.colour)}>{status.text}</span>
         <span><b>{NAME[ov.primary]}</b> <span style={{ color: T.muted }}>→</span> <b>{NAME[other]}</b></span>
         <span style={{ color: T.muted }}>· last verified copy {ago(ov.copy?.updated_at)}{ov.last_compare && <> · last compared {ago(ov.last_compare.at)} ({ov.last_compare.ok ? 'all matched' : `${ov.last_compare.differs} differed`})</>}</span>
@@ -142,8 +134,8 @@ export default function Database() {
         <Card style={{ padding: '6px 16px' }}>
           {ov.abnormalities.map((a, i) => (
             <div key={i} style={{ display: 'flex', gap: 10, padding: '9px 0', borderTop: i ? `1px solid ${T.hairline}` : undefined, alignItems: 'flex-start' }}>
-              <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: '50%', flexShrink: 0, display: 'grid', placeItems: 'center', fontSize: 11, fontWeight: 700, color: '#fff', background: LEVEL[a.level].colour }}>{LEVEL[a.level].icon}</span>
-              <div style={{ fontSize: 13, lineHeight: 1.5 }}>
+              <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: '50%', flexShrink: 0, display: 'grid', placeItems: 'center', fontSize: F.xs, fontWeight: 700, color: '#fff', background: LEVEL[a.level].colour }}>{LEVEL[a.level].icon}</span>
+              <div style={{ fontSize: F.sm, lineHeight: 1.5 }}>
                 <b>{LEVEL[a.level].word}: {a.title}.</b> <span style={{ color: T.muted }}>{a.detail}</span>
               </div>
             </div>
@@ -165,27 +157,27 @@ export default function Database() {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto minmax(0,1fr)', gap: 12, alignItems: 'stretch' }}>
         <DbBox db={ov.main} fallback={fallback} />
-        <div aria-hidden="true" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: T.muted, fontSize: 11.5, textAlign: 'center', gap: 4 }}>
+        <div aria-hidden="true" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: T.muted, fontSize: F.sm, textAlign: 'center', gap: 4 }}>
           <svg width="56" height="20" viewBox="0 0 56 20"><path d="M2 10h46" stroke="currentColor" strokeWidth="2" fill="none" /><path d="M42 4l8 6-8 6" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
           copy after saves<br />and every 15 min
         </div>
         {ov.copy && <DbBox db={ov.copy} />}
       </div>
 
-      {hist && <Section title="Rows synced per day" aside={<span style={{ fontSize: 12, color: T.muted }}>last 14 days · hover a day</span>}><DayChart days={hist.days} /></Section>}
+      {hist && <Section title="Rows synced per day" aside={<span style={{ fontSize: F.sm, color: T.muted }}>last 14 days · hover a day</span>}><DayChart days={hist.days} /></Section>}
 
       <Section title="Table by table" aside={
         <div role="group" aria-label="Show" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {([['all', `All ${ov.tables.length}`], ['changed', 'Changed in last sync'], ['differs', 'Differs']] as const).map(([id, text]) => (
             <button key={id} onClick={() => setFilter(id)} aria-pressed={filter === id}
-              style={{ ...btn(), padding: '3px 11px', fontSize: 12, borderRadius: 999, ...(filter === id ? { background: T.text, color: T.bg, borderColor: T.text } : {}) }}>{text}</button>
+              style={{ ...btn(), padding: '3px 11px', fontSize: F.sm, borderRadius: 999, ...(filter === id ? { background: T.text, color: T.bg, borderColor: T.text } : {}) }}>{text}</button>
           ))}
         </div>}>
         <TableList rows={ov.tables} filter={filter} main={NAME[ov.primary]} copy={NAME[other]} />
       </Section>
 
       {hist && (
-        <Section title="Sync log" aside={<span style={{ fontSize: 12, color: T.muted }}>every copy, kept {hist.keep_days} days</span>}>
+        <Section title="Sync log" aside={<span style={{ fontSize: F.sm, color: T.muted }}>every copy, kept {hist.keep_days} days</span>}>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ borderCollapse: 'collapse', width: '100%' }}>
               <thead><tr><th style={th}>When</th><th style={th}>Direction</th><th style={th}>Why</th><th style={th}>Changed</th><th style={{ ...th, textAlign: 'right' }}>Took</th><th style={th}>Result</th></tr></thead>
@@ -228,14 +220,14 @@ export default function Database() {
         </Section>
       )}
 
-      <div style={{ fontSize: 12.5, color: T.muted, lineHeight: 1.6 }}>
+      <div style={{ fontSize: F.sm, color: T.muted, lineHeight: 1.6 }}>
         Later, with logins, this page moves to Admin › System and is shown to admins only; the numbers cover the whole
         installation, with a per-user breakdown added then.
       </div>
 
       {confirm && (
         <Modal title={`Make ${NAME[confirm]} the main database?`} onClose={() => setConfirm(null)}>
-          <ol style={{ fontSize: 13, color: T.muted, lineHeight: 1.7, paddingLeft: 18, margin: '0 0 14px' }}>
+          <ol style={{ fontSize: F.sm, color: T.muted, lineHeight: 1.7, paddingLeft: 18, margin: '0 0 14px' }}>
             <li>Saving pauses for a few seconds.</li>
             <li>Everything in {NAME[ov.primary]} is copied into {NAME[confirm]} and checked table by table
               {fallback && ov.primary === 'postgresql' ? <> (PostgreSQL is down, so the copy from {ago(ov.copy?.updated_at)} is used)</> : null}.</li>
@@ -255,8 +247,8 @@ function Kpi({ title, value, sub }: { title: string; value: string; sub: ReactNo
   return (
     <Card style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
       <span style={label}>{title}</span>
-      <span style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums', fontFamily: 'var(--font-display, inherit)' }}>{value}</span>
-      <span style={{ fontSize: 12, color: T.muted, lineHeight: 1.45 }}>{sub}</span>
+      <span style={{ fontSize: F.xl, fontWeight: 700, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums', fontFamily: 'var(--font-display, inherit)' }}>{value}</span>
+      <span style={{ fontSize: F.sm, color: T.muted, lineHeight: 1.45 }}>{sub}</span>
     </Card>
   )
 }
@@ -272,15 +264,15 @@ function DbBox({ db, fallback }: { db: DbCard; fallback?: boolean }) {
     ['Rows', db.rows != null ? `${n(db.rows)} in ${db.tables} tables` : '–'],
     ['Size', size(db.size_bytes)],
     ...(main ? [['Last save', db.last_save_at ? ago(db.last_save_at) : 'none since the server started'] as [string, ReactNode]] : []),
-    ['Where', <code style={{ fontSize: 12 }}>{db.where ?? '–'}</code>],
+    ['Where', <code style={{ fontSize: F.sm }}>{db.where ?? '–'}</code>],
   ]
   return (
     <Card style={{ padding: '13px 15px', borderColor: main ? T.accent : undefined }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-        <span style={{ fontWeight: 700, fontSize: 15, flex: 1 }}>{db.name}</span>
+        <span style={{ fontWeight: 700, fontSize: F.md, flex: 1 }}>{db.name}</span>
         <span style={{ ...label, letterSpacing: 0.4, padding: '2px 9px', borderRadius: 999, color: main ? '#fff' : T.muted, background: main ? T.accent : T.surface2 }}>{main ? 'Main' : 'Copy'}</span>
       </div>
-      <dl style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '3px 14px', fontSize: 12.5, margin: 0 }}>
+      <dl style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '3px 14px', fontSize: F.sm, margin: 0 }}>
         {facts.map(([k, v]) => <Fragment key={k}><dt style={{ color: T.muted }}>{k}</dt><dd style={{ margin: 0, minWidth: 0, overflowWrap: 'anywhere' }}>{v}</dd></Fragment>)}
       </dl>
     </Card>
@@ -325,11 +317,11 @@ function DayChart({ days }: { days: DbHistory['days'] }) {
       </svg>
       {h && hover != null && (
         <div style={{ position: 'absolute', pointerEvents: 'none', left: `${((PL + hover * slot + slot / 2) / W) * 100}%`, top: 0, transform: 'translate(-50%, -100%)',
-          background: T.text, color: T.bg, fontSize: 12, borderRadius: 8, padding: '6px 9px', whiteSpace: 'nowrap', lineHeight: 1.45 }}>
+          background: T.text, color: T.bg, fontSize: F.sm, borderRadius: 8, padding: '6px 9px', whiteSpace: 'nowrap', lineHeight: 1.45 }}>
           <b>{label(h.date)}</b><br />{n(h.rows_changed)} rows changed · {h.syncs} syncs{h.failed ? <><br />{h.failed} failed</> : null}
         </div>
       )}
-      {days.every(d => d.syncs === 0) && <div style={{ fontSize: 12.5, color: T.muted, marginTop: 6 }}>No copies recorded in the last 14 days yet.</div>}
+      {days.every(d => d.syncs === 0) && <div style={{ fontSize: F.sm, color: T.muted, marginTop: 6 }}>No copies recorded in the last 14 days yet.</div>}
     </div>
   )
 }
@@ -346,16 +338,16 @@ function TableList({ rows, filter, main, copy }: { rows: DbTableRow[]; filter: '
         <tbody>
           {shown.length === 0 && <tr><td style={{ ...td, color: T.muted }} colSpan={5}>{filter === 'differs' ? 'Nothing differs: every table has the same rows in both databases.' : 'Nothing changed in the last sync.'}</td></tr>}
           {areas.map(a => [
-            <tr key={a}><td colSpan={5} style={{ ...td, background: T.surface2, fontWeight: 600, fontSize: 12, color: T.muted }}>{a}</td></tr>,
+            <tr key={a}><td colSpan={5} style={{ ...td, background: T.surface2, fontWeight: 600, fontSize: F.sm, color: T.muted }}>{a}</td></tr>,
             ...shown.filter(r => r.area === a).map(r => {
               const [added, changed, removed] = r.last_change
               const differs = r.main_rows !== r.copy_rows || r.compared_match === false
               return (
                 <tr key={r.name}>
-                  <td style={td}><code style={{ fontSize: 12.5 }}>{r.name}</code></td>
+                  <td style={td}><code style={{ fontSize: F.sm }}>{r.name}</code></td>
                   <td style={num}>{n(r.main_rows)}</td>
                   <td style={num}>{n(r.copy_rows)}</td>
-                  <td style={{ ...num, fontSize: 12 }}>{added || changed || removed
+                  <td style={{ ...num, fontSize: F.sm }}>{added || changed || removed
                     ? <>{added ? <span style={{ color: T.positive }}>+{added} </span> : null}{changed ? <span>~{changed} </span> : null}{removed ? <span style={{ color: T.negative }}>−{removed}</span> : null}</>
                     : <span style={{ color: T.muted }}>–</span>}</td>
                   <td style={td}>{differs

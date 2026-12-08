@@ -146,13 +146,20 @@ def load_rules(session, category_id):
 
 def match_rules(rules, note):
     """Return the sub-category id a note maps to, or None."""
+    best = best_rule(rules, note)
+    return best[1] if best else None
+
+
+def best_rule(rules, note):
+    """((position, -length), sub-category id) of the rule a note maps to, or None. A smaller key is a better match
+    (an exact rule is position -1), so matches from different categories can be compared."""
     n = normalize(note)
     if not n:
         return None
     for r in rules:
         if r["match_type"] == "exact" and r["pattern"] == n:
-            return r["subcategory_id"]
-    best = None  # (index, -length, sub id)
+            return (-1, 0), r["subcategory_id"]
+    best = None  # ((index, -length), sub id)
     for r in rules:
         if r["match_type"] != "contains":
             continue
@@ -161,7 +168,7 @@ def match_rules(rules, note):
             key = (m.start(), -len(r["pattern"]))
             if best is None or key < best[0]:
                 best = (key, r["subcategory_id"])
-    return best[1] if best else None
+    return best
 
 
 def apply_rules(session, only_unmapped=True):

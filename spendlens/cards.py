@@ -45,6 +45,7 @@ import cards_amex
 import cards_bob
 import cards_hdfc
 import cards_icici
+from cards_text import money as _money
 
 
 # ---------------------------------------------------------------- database access
@@ -136,10 +137,6 @@ ALIASES = [
 
 
 # ---------------------------------------------------------------- parsing
-
-def _money(s):
-    return float(s.replace(",", ""))
-
 
 def _iso(day, mon, yy):
     return date(2000 + int(yy), MONTHS[mon], int(day)).isoformat()
@@ -472,6 +469,16 @@ RUBYX_RULES = [
     (UTILITY, "regex", r"\bWATER\b"),
 ]
 
+#: ICICI Rubyx and Sapphiro earn alike; what differs is in their TERMS.
+ICICI_PREMIUM = {
+    "classes": [(INTERNATIONAL, "International"), (DOMESTIC, "Everyday spend"),
+                (UTILITY, "Utility and insurance"), (EXCLUDED, "Earns nothing (fuel)")],
+    "rules": RUBYX_RULES, "default": DOMESTIC, "emi_earns": False, "point_value": POINT_VALUE,
+    # percent = points per Rs 100 x value of a point: 4 x 0.25 = 1%, 2 x 0.25 = 0.5%, 1 x 0.25 = 0.25%
+    "rates": {INTERNATIONAL: 1.0, DOMESTIC: 0.5, UTILITY: 0.25, EXCLUDED: 0}, "cap": 0.0,
+    "statement_day": 0, "grace_days": 20, "buffer": 2, "verified": 0,
+    "annual_fee": 0.0, "fee_waiver_spend": 0.0, "credit_limit": 0.0}
+
 #: Everything that differs between cards, in one place. `classes` are shown in this order on
 #: the dashboard; `rates` are the defaults copied onto a new card and editable per card;
 #: `emi_earns` is False where EMI conversions earn nothing (true for SBI, as ten statements
@@ -490,21 +497,8 @@ PROFILES = {
         "rates": {AMAZON: 5, PARTNER: 2, OTHER: 1, EXCLUDED: 0}, "cap": 0.0,
         "statement_day": 0, "grace_days": 20, "buffer": 2, "verified": 0,
         "annual_fee": 0.0, "fee_waiver_spend": 0.0, "credit_limit": 0.0},
-    "icici_rubyx": {
-        "classes": [(INTERNATIONAL, "International"), (DOMESTIC, "Everyday spend"),
-                    (UTILITY, "Utility and insurance"), (EXCLUDED, "Earns nothing (fuel)")],
-        "rules": RUBYX_RULES, "default": DOMESTIC, "emi_earns": False, "point_value": POINT_VALUE,
-        # percent = points per Rs 100 x value of a point: 4 x 0.25 = 1%, 2 x 0.25 = 0.5%, 1 x 0.25 = 0.25%
-        "rates": {INTERNATIONAL: 1.0, DOMESTIC: 0.5, UTILITY: 0.25, EXCLUDED: 0}, "cap": 0.0,
-        "statement_day": 0, "grace_days": 20, "buffer": 2, "verified": 0,
-        "annual_fee": 0.0, "fee_waiver_spend": 0.0, "credit_limit": 0.0},
-    "icici_sapphiro": {
-        "classes": [(INTERNATIONAL, "International"), (DOMESTIC, "Everyday spend"),
-                    (UTILITY, "Utility and insurance"), (EXCLUDED, "Earns nothing (fuel)")],
-        "rules": RUBYX_RULES, "default": DOMESTIC, "emi_earns": False, "point_value": POINT_VALUE,
-        "rates": {INTERNATIONAL: 1.0, DOMESTIC: 0.5, UTILITY: 0.25, EXCLUDED: 0}, "cap": 0.0,
-        "statement_day": 0, "grace_days": 20, "buffer": 2, "verified": 0,
-        "annual_fee": 0.0, "fee_waiver_spend": 0.0, "credit_limit": 0.0},
+    "icici_rubyx": {**ICICI_PREMIUM},
+    "icici_sapphiro": {**ICICI_PREMIUM},
     "bob_eterna": {
         # BOB Eterna prints its reward points per transaction and in total, so there is nothing to estimate:
         # published terms are 15 points per Rs 100 online, travel, dining and movies and 3 elsewhere, and a
@@ -1165,10 +1159,6 @@ def card_benefits(live, fee_rows, today, point_value, terms=RUBYX_TERMS):
                         "cost": round(sum(r["amount"] for r in redemptions) * (1 + GST), 2),
                         "per_redemption": round(REDEMPTION_FEE * (1 + GST), 2)},
     }
-
-
-def rubyx_benefits(live, fee_rows, today, point_value):
-    return card_benefits(live, fee_rows, today, point_value, RUBYX_TERMS)
 
 
 # ---------------------------------------------------------------- dashboard

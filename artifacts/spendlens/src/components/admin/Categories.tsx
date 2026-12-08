@@ -5,8 +5,9 @@ import {
   type Category, type CategoryUsage, type Subcategory,
 } from '../../api'
 import { currentMonth, monthLabel, shiftMonth } from '../../months'
-import { T, fmtFull } from '../../theme'
+import { F, T, fmtFull } from '../../theme'
 import { AdminHeader, dangerBtn, smallBtn, btn, Card, Field, input, label, Modal } from '../ui'
+import { IconTrash } from '../icons'
 
 type Tab = 'active' | 'scheduled' | 'archived'
 const TAB_TEXT: Record<Tab, string> = { active: 'Active', scheduled: 'Scheduled', archived: 'Archived' }
@@ -61,16 +62,16 @@ export default function Categories() {
       <div style={{ display: 'flex', gap: 4, borderBottom: `1px solid ${T.border}`, marginBottom: 16 }}>
         {(Object.keys(TAB_TEXT) as Tab[]).map(t => (
           <button key={t} onClick={() => setTab(t)} style={{
-            background: 'none', border: 'none', cursor: 'pointer', padding: '10px 16px', fontSize: 13.5, fontWeight: 500,
+            background: 'none', border: 'none', cursor: 'pointer', padding: '10px 16px', fontSize: F.md, fontWeight: 500,
             color: tab === t ? T.text : T.muted, borderBottom: `2px solid ${tab === t ? T.accent : 'transparent'}`,
           }}>{TAB_TEXT[t]} <span style={{ opacity: 0.6 }}>({cats.filter(c => c.status === t).length})</span></button>
         ))}
       </div>
 
-      {msg && <div style={{ fontSize: 12.5, marginBottom: 12, color: msg.error ? T.negative : T.positive }}>{msg.text}</div>}
+      {msg && <div style={{ fontSize: F.sm, marginBottom: 12, color: msg.error ? T.negative : T.positive }}>{msg.text}</div>}
 
       <Card style={{ padding: 0, overflow: 'hidden' }}>
-        {shown.length === 0 && <div style={{ padding: 20, color: T.muted, fontSize: 13 }}>No {tab} categories.</div>}
+        {shown.length === 0 && <div style={{ padding: 20, color: T.muted, fontSize: F.sm }}>No {tab} categories.</div>}
         {shown.map((c, i) => {
           const catSubs = subsByCat.get(c.id) ?? []
           const isOpen = expanded === c.id
@@ -82,14 +83,14 @@ export default function Categories() {
                   title={isOpen ? 'Hide sub-categories' : `Sub-categories (${catSubs.length})`}
                   style={{
                     background: 'none', border: 'none', cursor: 'pointer', padding: '2px 4px', display: 'flex', alignItems: 'center', flexShrink: 0,
-                    color: c.color, fontSize: 17, lineHeight: 1, transform: isOpen ? 'rotate(90deg)' : undefined, transition: 'transform .12s',
+                    color: c.color, fontSize: F.lg, lineHeight: 1, transform: isOpen ? 'rotate(90deg)' : undefined, transition: 'transform .12s',
                   }}>
                   ▸
                 </button>
-                <span style={{ fontSize: 18, width: 26 }}>{c.icon}</span>
+                <span style={{ fontSize: F.lg, width: 26 }}>{c.icon}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: 600, fontSize: 13.5 }}>{c.name}{catSubs.length > 0 && <span style={{ fontWeight: 400, color: T.muted }}> · {catSubs.length} sub-categor{catSubs.length === 1 ? 'y' : 'ies'}</span>}</div>
-                  <div style={{ fontSize: 11.5, color: T.muted, marginTop: 2 }}>
+                  <div style={{ fontWeight: 600, fontSize: F.md }}>{c.name}{catSubs.length > 0 && <span style={{ fontWeight: 400, color: T.muted }}> · {catSubs.length} sub-categor{catSubs.length === 1 ? 'y' : 'ies'}</span>}</div>
+                  <div style={{ fontSize: F.sm, color: T.muted, marginTop: 2 }}>
                     {c.start_month > '0000-00' && <>from {monthLabel(c.start_month)} · </>}
                     {c.end_month ? <>last month {monthLabel(c.end_month)}</> : <>no end month</>}
                     {' · '}target {c.target_pct.toFixed(2)}%{c.hint && <> · {c.hint}</>}
@@ -108,11 +109,11 @@ export default function Categories() {
                 {!c.end_month && c.status !== 'archived' && (
                   <button style={smallBtn} onClick={() => setArchiving(c)}>Archive</button>
                 )}
-                <button style={dangerBtn} title="Delete" aria-label="Delete category" onClick={() => setDeleting(c)}>🗑</button>
+                <button style={dangerBtn} title="Delete" aria-label="Delete category" onClick={() => setDeleting(c)}><IconTrash size={14} /></button>
               </div>
               {isOpen && (
                 <div style={{ padding: '0 16px 12px 46px' }}>
-                  {catSubs.length === 0 && <div style={{ fontSize: 12.5, color: T.muted, marginBottom: 8 }}>No sub-categories yet.</div>}
+                  {catSubs.length === 0 && <div style={{ fontSize: F.sm, color: T.muted, marginBottom: 8 }}>No sub-categories yet.</div>}
                   {catSubs.map(s => (
                     <SubRow key={`${s.id}:${s.name}`} sub={s} onSave={name => run(updateSubcategory(s.id, name), 'Renamed')} onDelete={() => setDeletingSub(s)} />
                   ))}
@@ -166,7 +167,7 @@ export default function Categories() {
         <Modal title={deletingSub.has_data ? `${deletingSub.name} has expenses` : 'Delete sub-category?'} onClose={() => setDeletingSub(null)}>
           {deletingSub.has_data ? (
             <>
-              <p style={{ fontSize: 13, color: T.muted, lineHeight: 1.6, marginBottom: 16 }}>
+              <p style={{ fontSize: F.sm, color: T.muted, lineHeight: 1.6, marginBottom: 16 }}>
                 <b style={{ color: T.text }}>{deletingSub.name}</b> is used by existing expenses, so it can't be deleted without orphaning them.
                 Archive it instead: it disappears from next month onward and earlier months keep it.
               </p>
@@ -182,7 +183,7 @@ export default function Categories() {
             </>
           ) : (
             <>
-              <p style={{ fontSize: 13, color: T.muted, marginBottom: 16 }}>
+              <p style={{ fontSize: F.sm, color: T.muted, marginBottom: 16 }}>
                 <b style={{ color: T.text }}>{deletingSub.name}</b> has never been used, so it can be removed completely.
               </p>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
@@ -203,16 +204,16 @@ function SubRow({ sub, onSave, onDelete }: { sub: Subcategory; onSave: (name: st
   const dirty = draft.trim() !== sub.name && draft.trim() !== ''
   const save = () => { if (dirty) onSave(draft.trim()) }
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 0', fontSize: 13 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 0', fontSize: F.sm }}>
       <input value={draft} spellCheck={false}
         onChange={e => setDraft(e.target.value)}
         onKeyDown={e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setDraft(sub.name) }}
-        style={{ flex: 1, background: 'transparent', border: '1px solid transparent', borderRadius: 6, padding: '3px 8px', fontSize: 13, color: T.text, outline: 'none',
+        style={{ flex: 1, background: 'transparent', border: '1px solid transparent', borderRadius: 6, padding: '3px 8px', fontSize: F.sm, color: T.text, outline: 'none',
           borderColor: dirty ? T.accent : undefined }}
         onFocus={e => { e.currentTarget.style.borderColor = T.border }}
         onBlur={e => { e.currentTarget.style.borderColor = 'transparent' }} />
       <button style={{ ...smallBtn, opacity: dirty ? 1 : 0.4 }} disabled={!dirty} title="Save" aria-label="Save name" onClick={save}>✓</button>
-      <button style={dangerBtn} title="Delete" aria-label="Delete sub-category" onClick={onDelete}>🗑</button>
+      <button style={dangerBtn} title="Delete" aria-label="Delete sub-category" onClick={onDelete}><IconTrash size={14} /></button>
     </div>
   )
 }
@@ -235,7 +236,7 @@ function CategoryDialog({ category, onClose, onSave }: {
         <input style={{ ...input, marginBottom: 8 }} value={icon} onChange={e => setIcon(e.target.value)} />
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
           {EMOJIS.map(e => (
-            <button key={e} type="button" onClick={() => setIcon(e)} style={{ ...btn(), padding: '3px 7px', fontSize: 16, borderColor: icon === e ? T.accent : T.border }}>{e}</button>
+            <button key={e} type="button" onClick={() => setIcon(e)} style={{ ...btn(), padding: '3px 7px', fontSize: F.lg, borderColor: icon === e ? T.accent : T.border }}>{e}</button>
           ))}
         </div>
       </Field>
@@ -273,7 +274,7 @@ function ArchiveDialog({ category, onClose, onConfirm }: { category: Category; o
       <Field name="Hide from">
         <input style={input} type="month" min={shiftMonth(category.start_month === '0000-00' ? '2000-01' : category.start_month, 1)} value={month} onChange={e => setMonth(e.target.value)} />
       </Field>
-      <p style={{ fontSize: 12.5, color: T.muted, lineHeight: 1.6, marginBottom: 16 }}>
+      <p style={{ fontSize: F.sm, color: T.muted, lineHeight: 1.6, marginBottom: 16 }}>
         {month ? <>
           The category stays visible, with all its amounts, in <b style={{ color: T.text }}>{monthLabel(shiftMonth(month, -1))}</b> and every earlier month,
           and disappears from <b style={{ color: T.text }}>{monthLabel(month)}</b> onward. The default is next month so this month's entries stay complete.
@@ -300,15 +301,15 @@ function DeleteDialog({ category, onClose, onDelete, onArchive }: { category: Ca
 
   return (
     <Modal title={u && u.entries > 0 ? `${category.name} has expenses` : 'Delete category?'} onClose={onClose}>
-      {error && <p style={{ color: T.negative, fontSize: 13 }}>{error}</p>}
-      {!u && !error && <p style={{ color: T.muted, fontSize: 13 }}>Checking what it holds…</p>}
+      {error && <p style={{ color: T.negative, fontSize: F.sm }}>{error}</p>}
+      {!u && !error && <p style={{ color: T.muted, fontSize: F.sm }}>Checking what it holds…</p>}
       {u && u.entries > 0 && (
         <>
-          <div style={{ background: 'rgba(245,158,11,.1)', border: `1px solid ${T.warn}55`, borderRadius: 8, padding: '10px 12px', fontSize: 13, marginBottom: 12 }}>
+          <div style={{ background: 'rgba(245,158,11,.1)', border: `1px solid ${T.warn}55`, borderRadius: 8, padding: '10px 12px', fontSize: F.sm, marginBottom: 12 }}>
             <b>{u.entries}</b> expense{u.entries === 1 ? '' : 's'} totalling <b>{fmtFull(u.total)}</b>, across {u.months} month{u.months === 1 ? '' : 's'}
             {u.first && <> ({dayText(u.first)} to {dayText(u.last)})</>}.
           </div>
-          <p style={{ fontSize: 13, color: T.muted, marginBottom: 16 }}>
+          <p style={{ fontSize: F.sm, color: T.muted, marginBottom: 16 }}>
             It can't be deleted: those expenses would be left with no category and drop out of every month, dashboard and total.
             Archive it instead. Archiving hides it from the month you choose onward and keeps every earlier month exactly as it was.
           </p>
@@ -320,12 +321,12 @@ function DeleteDialog({ category, onClose, onDelete, onArchive }: { category: Ca
       )}
       {u && u.entries === 0 && (
         <>
-          <p style={{ fontSize: 13, color: T.muted, marginBottom: 10 }}>
+          <p style={{ fontSize: F.sm, color: T.muted, marginBottom: 10 }}>
             <b style={{ color: T.text }}>{category.name}</b> has no expenses in any month, so it can be removed completely.
             {(u.subcategories > 0 || u.target_changes > 0) && <> This also removes its {[u.subcategories > 0 && `${u.subcategories} sub-categor${u.subcategories === 1 ? 'y' : 'ies'}`, u.target_changes > 0 && `target history (${u.target_changes} entr${u.target_changes === 1 ? 'y' : 'ies'})`].filter(Boolean).join(' and ')}.</>}
             {' '}This can't be undone.
           </p>
-          <p style={{ fontSize: 12.5, color: T.muted, marginBottom: 6 }}>Type the name to confirm:</p>
+          <p style={{ fontSize: F.sm, color: T.muted, marginBottom: 6 }}>Type the name to confirm:</p>
           <input autoFocus style={{ ...input, marginBottom: 16 }} value={typed} placeholder={category.name} onChange={e => setTyped(e.target.value)} />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <button style={btn()} onClick={onClose}>Cancel</button>

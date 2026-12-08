@@ -1,18 +1,12 @@
 import { useMemo, useState, type PointerEvent } from 'react'
 import type { PortfolioKpis } from '../api'
-import { T, fmt, signed } from '../theme'
+import { F, T, fmt, signed } from '../theme'
 import { useNarrow } from '../useNarrow'
-import { Card, label } from './ui'
+import { Card, cardTitle, label, LoadState } from './ui'
 import { CardHead, Chip, MON, Stat, Tip, TipRow, chipGroup, hairCursor, legend, niceTicks, statGrid, useWidth } from './chartKit'
 import CorpusCard from './CorpusCard'
 import CommitmentsCard from './CommitmentsCard'
-
-const title = (t: string, right?: string) => (
-  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-    <span style={{ ...label, fontSize: 12.5, letterSpacing: 0.8 }}>{t}</span>
-    {right && <span style={{ ...label, fontSize: 10.5 }}>{right}</span>}
-  </div>
-)
+import { navigate } from '../nav'
 
 const dayMon = (d: Date) => `${d.getDate()} ${MON[d.getMonth()]}`
 const dayMonYear = (d: Date) => `${dayMon(d)} ${d.getFullYear()}`
@@ -120,7 +114,7 @@ function NetWorth({ history }: { history: PortfolioKpis['history'] }) {
         <Stat l="Net worth now" v={fmt(last.total)} s={dayMonYear(last.d)} />
         <Stat l="Change in range" v={signed(change)} color={pnl(change)} s={`${first.total ? pctText((change / first.total) * 100) : ''} since ${dayMonYear(first.d)}`} />
         <Stat l="Where it came from">
-          <div style={{ fontSize: 13.5, fontWeight: 700, marginTop: 6, fontVariantNumeric: 'tabular-nums' }}>
+          <div style={{ fontSize: F.md, fontWeight: 700, marginTop: 6, fontVariantNumeric: 'tabular-nums' }}>
             <span style={{ color: T.accent }}>{signed(added)}</span> you · <span style={{ color: pnl(market) }}>{signed(market)}</span> market
           </div>
           <div style={{ marginTop: 7, height: 6, borderRadius: 6, background: T.surface2, display: 'flex', overflow: 'hidden' }}>
@@ -212,14 +206,9 @@ function NetWorth({ history }: { history: PortfolioKpis['history'] }) {
 
 export default function OutlookTab({ k }: { k: PortfolioKpis | null }) {
   const stacked = useNarrow(1040)
-  if (!k) return <div style={{ color: T.muted }}>Loading…</div>
+  if (!k) return <LoadState kind="panel" />
   const f = k.forecast
-  const goToPlan = () => {
-    const u = new URL(location.href)
-    u.searchParams.set('page', 'admin')
-    u.searchParams.set('tool', 'portfolio-plan')
-    location.href = u.toString()
-  }
+  const goToPlan = () => navigate('admin', { tool: 'portfolio-plan' })
   return (
     <div style={{ display: 'grid', gridTemplateColumns: stacked ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) 300px', gap: 16, alignItems: 'start' }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
@@ -229,19 +218,19 @@ export default function OutlookTab({ k }: { k: PortfolioKpis | null }) {
           ? <NetWorth history={k.history} />
           : (
             <Card>
-              {title('Net worth history')}
-              <div style={{ color: T.muted, fontSize: 13 }}>A snapshot is saved each day you open the app. The curve, 30-day change and XIRR build from here.</div>
+              {cardTitle('Net worth history', undefined, { gap: 16 })}
+              <div style={{ color: T.muted, fontSize: F.sm }}>A snapshot is saved each day you open the app. The curve, 30-day change and XIRR build from here.</div>
             </Card>
           )}
       </div>
 
       <aside style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
         {/* Placeholder: the side column is kept (as on the other tabs) for future goal and forecast insights. */}
-        <div style={{ border: `1.5px dashed ${T.border}`, borderRadius: 'var(--radius, 10px)', padding: '22px 16px', textAlign: 'center', color: T.muted, fontSize: 12.5, lineHeight: 1.5 }}>
+        <div style={{ border: `1.5px dashed ${T.border}`, borderRadius: 'var(--radius, 10px)', padding: '22px 16px', textAlign: 'center', color: T.muted, fontSize: F.sm, lineHeight: 1.5 }}>
           <div style={{ ...label, marginBottom: 6 }}>Coming soon</div>
           More goal and forecast insights will appear here.
         </div>
-        <button onClick={goToPlan} style={{ background: 'none', border: 'none', color: T.accent, cursor: 'pointer', fontSize: 13, textAlign: 'left', padding: 0 }}>Edit goals &amp; targets →</button>
+        <button onClick={goToPlan} style={{ background: 'none', border: 'none', color: T.accent, cursor: 'pointer', fontSize: F.sm, textAlign: 'left', padding: 0 }}>Edit goals &amp; targets →</button>
       </aside>
     </div>
   )

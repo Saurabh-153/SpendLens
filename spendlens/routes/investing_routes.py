@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 
-from ._common import row_dict as _row_dict
+from ._common import csv_cell, row_dict as _row_dict, split_csv as _csv
 from sqlalchemy import func
 from db import failover
 from db.engine import SessionLocal, get_session
@@ -104,10 +104,6 @@ def list_holding_groups(session=Depends(get_session)):
                        "hidden_columns": _csv(g.hidden_columns)})
     o = [h for h in held if not h["grp"]]
     return {"groups": groups, "others": {"count": len(o), "present": round(sum(h["present"] for h in o), 2)}}
-
-
-def _csv(text):
-    return [x for x in (text or "").split(",") if x]
 
 
 class ColumnKeys(BaseModel):
@@ -315,14 +311,6 @@ def delete_holding(hid: int, session=Depends(get_session)):
         session.delete(h)
         session.commit()
     return {"ok": True}
-
-
-def csv_cell(value):
-    """A value as a spreadsheet will read it safely: text that starts like a formula (= + - @, tab, CR) gets a
-    leading apostrophe so Excel / Sheets show it instead of running it. Numbers stay numbers (a loss is -1234)."""
-    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
-        return "'" + value
-    return "" if value is None else value
 
 
 @router.get("/export/portfolio")

@@ -1,4 +1,6 @@
 import calendar
+import csv
+import io
 from datetime import date
 from forecast import build_forecast
 from subcategories import (normalize, sub_allowed, subcategories_for_month, subcategory_status)
@@ -6,11 +8,13 @@ from database import (budget_caps_for_months, budget_for_month, categories_for_m
                       current_month, next_month, prev_month)
 from pydantic import BaseModel
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
 
-from sqlalchemy import exists, func, select
-from ._common import row_dict as _row_dict
+from sqlalchemy import exists, func, or_, select
+from ._common import csv_cell, row_dict as _row_dict
 from db.engine import get_session
-from db.models import Category, CategoryTarget, Subcategory, SubcategoryRule, BudgetHistory, Expense, Reminder, TrackerCostLink
+from db.models import (Category, CategoryTarget, Subcategory, SubcategoryRule, BudgetHistory, Expense, Reminder,
+                       TelegramKeyword, TrackerCostLink)
 
 router = APIRouter(prefix="/spendlens/api", tags=["expense"])
 
@@ -291,6 +295,7 @@ def delete_category(cid: int, session=Depends(get_session)):
     session.query(Reminder).filter(Reminder.expense_category_id == cid) \
         .update({"expense_category_id": None, "expense_subcategory_id": None}, synchronize_session=False)
     session.query(TrackerCostLink).filter(TrackerCostLink.expense_category_id == cid).delete(synchronize_session=False)
+    session.query(TelegramKeyword).filter(TelegramKeyword.category_id == cid).delete(synchronize_session=False)
     session.delete(cat)
     session.commit()
     return {"ok": True}
@@ -477,6 +482,7 @@ def delete_subcategory(sid: int, session=Depends(get_session)):
     session.query(SubcategoryRule).filter(SubcategoryRule.subcategory_id == sid).delete(synchronize_session=False)
     session.query(Reminder).filter(Reminder.expense_subcategory_id == sid).update({"expense_subcategory_id": None}, synchronize_session=False)
     session.query(TrackerCostLink).filter(TrackerCostLink.expense_subcategory_id == sid).delete(synchronize_session=False)
+    session.query(TelegramKeyword).filter(TelegramKeyword.subcategory_id == sid).update({"subcategory_id": None}, synchronize_session=False)
     session.query(Subcategory).filter(Subcategory.id == sid).delete(synchronize_session=False)
     session.commit()
     return {"ok": True}
@@ -582,6 +588,72 @@ def get_monthly_grid(month: str = Query(None), session=Depends(get_session)):
         "extra_saving": extra_saving,
         "days_logged": len(days_with_spend),
     }
+
+
+SEARCH_LIMIT = 200
+
+
+def _iso_day(value, name):
+    """A YYYY-MM-DD query value, or None when it was left out; 400 when it is not a date."""
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(value).isoformat()
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"{name} must be YYYY-MM-DD")
+
+
+def _find_expenses(session, q, date_from, date_to, category_id):
+    """Expenses across every month, narrowed by text, dates and category (unordered).
+
+    The text matches the note, the category name or the sub-category name (any case); a number also matches that
+    exact amount, so "4200" finds the payment as well as a note that mentions it."""
+    query = (session.query(Expense, Category.name, Category.icon, Category.color, Subcategory.name)
+             .join(Category, Category.id == Expense.category_id)
+             .outerjoin(Subcategory, Subcategory.id == Expense.subcategory_id))
+    start, end = _iso_day(date_from, "from"), _iso_day(date_to, "to")
+    if start:
+        query = query.filter(Expense.date >= start)
+    if end:
+        query = query.filter(Expense.date <= end)
+    if category_id is not None:
+        query = query.filter(Expense.category_id == category_id)
+    term = (q or "").strip().lower()
+    if term:
+        like = "%" + term.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
+        hits = [func.lower(col).like(like, escape="!") for col in (Expense.note, Category.name, Subcategory.name)]
+        try:
+            hits.append(Expense.amount == float(term.replace(",", "").lstrip("₹")))
+        except ValueError:
+            pass
+        query = query.filter(or_(*hits))
+    return query
+
+
+@router.get("/expenses/search")
+def search_expenses(q: str = Query(""), date_from: str = Query(None, alias="from"), date_to: str = Query(None, alias="to"),
+                    category_id: int = Query(None), session=Depends(get_session)):
+    """Find expenses in any month, newest first. At most SEARCH_LIMIT rows come back; `count` and `total` cover every match."""
+    query = _find_expenses(session, q, date_from, date_to, category_id)
+    count, total = query.with_entities(func.count(Expense.id), func.coalesce(func.sum(Expense.amount), 0)).one()
+    rows = query.order_by(Expense.date.desc(), Expense.id.desc()).limit(SEARCH_LIMIT).all()
+    results = [{"id": e.id, "date": e.date, "amount": e.amount, "note": e.note, "category_id": e.category_id,
+                "category": cat, "icon": icon, "color": color, "subcategory_id": e.subcategory_id, "subcategory": sub}
+               for e, cat, icon, color, sub in rows]
+    return {"results": results, "count": count, "total": total, "truncated": count > len(results)}
+
+
+@router.get("/expenses/export")
+def export_expenses_csv(q: str = Query(""), date_from: str = Query(None, alias="from"), date_to: str = Query(None, alias="to"),
+                        category_id: int = Query(None), session=Depends(get_session)):
+    """The same filters as the search, as a CSV of every match (oldest first)."""
+    out = io.StringIO()
+    w = csv.writer(out, lineterminator="\n")
+    w.writerow(["Date", "Category", "Sub-category", "Amount", "Note", "Cashback"])
+    for e, cat, _icon, _color, sub in _find_expenses(session, q, date_from, date_to, category_id).order_by(Expense.date, Expense.id).all():
+        w.writerow([e.date, csv_cell(cat), csv_cell(sub), e.amount, csv_cell(e.note), e.cashback])
+    return Response(out.getvalue(), media_type="text/csv",
+                    headers={"Content-Disposition": "attachment; filename=expenses.csv"})
 
 
 @router.get("/expenses/{eid}")

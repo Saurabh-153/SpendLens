@@ -4,8 +4,9 @@ import {
   type Category, type Reminder, type ReminderCategory, type ReminderRepeat, type Subcategory,
 } from '../api'
 import { currentMonth } from '../months'
-import { MONTHS, T } from '../theme'
-import { btn, dangerBtn, Field, input, Modal } from './ui'
+import { F, MONTHS, T } from '../theme'
+import EditorFooter from './EditorFooter'
+import { Field, input, Modal } from './ui'
 import { REPEAT_TEXT } from './reminderUi'
 
 /** Add or edit one reminder. Used from Settings and from the calendar's day panel. */
@@ -26,7 +27,6 @@ export default function ReminderEditor({ reminder, defaultDay, defaultCategoryId
   const [subs, setSubs] = useState<Subcategory[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [confirmDelete, setConfirmDelete] = useState(false)
 
   useEffect(() => {
     getCategories().then(setExpCats).catch(() => setExpCats([]))
@@ -95,7 +95,7 @@ export default function ReminderEditor({ reminder, defaultDay, defaultCategoryId
           </div>
         </div>
         <div style={{ borderTop: `1px solid ${T.hairline}`, margin: '4px 0 12px', paddingTop: 12 }}>
-          <div style={{ fontSize: 12, color: T.muted, marginBottom: 8, lineHeight: 1.5 }}>
+          <div style={{ fontSize: F.sm, color: T.muted, marginBottom: 8, lineHeight: 1.5 }}>
             Track against an expense to tick this off automatically once a matching entry is logged. Optional.
           </div>
           <div style={{ display: 'flex', gap: 10 }}>
@@ -117,23 +117,8 @@ export default function ReminderEditor({ reminder, defaultDay, defaultCategoryId
             </div>
           </div>
         </div>
-        {error && <div role="alert" style={{ color: T.negative, fontSize: 12.5, marginBottom: 10 }}>{error}</div>}
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          {reminder && !confirmDelete && <button type="button" style={dangerBtn} disabled={busy} onClick={() => setConfirmDelete(true)}>Delete</button>}
-          {reminder && confirmDelete && (
-            <>
-              <span style={{ fontSize: 12.5, color: T.muted }}>Delete this reminder?</span>
-              <button type="button" style={{ ...dangerBtn, background: T.danger, color: '#fff', borderColor: T.danger }} disabled={busy} onClick={remove}>Yes, delete</button>
-              <button type="button" style={smallCancel} onClick={() => setConfirmDelete(false)}>Keep</button>
-            </>
-          )}
-          <div style={{ flex: 1 }} />
-          <button type="button" style={btn()} onClick={onClose}>Cancel</button>
-          <button type="submit" style={{ ...btn(true), opacity: busy ? 0.6 : 1 }} disabled={busy}>{reminder ? 'Save' : 'Add reminder'}</button>
-        </div>
+        <EditorFooter error={error} busy={busy} submit={reminder ? 'Save' : 'Add reminder'} deleteAsk="Delete this reminder?" onDelete={reminder ? remove : undefined} onClose={onClose} />
       </form>
     </Modal>
   )
 }
-
-const smallCancel = { ...btn(), padding: '4px 10px', fontSize: 12 }

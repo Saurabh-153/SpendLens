@@ -7,8 +7,8 @@ import { KIND_COLOR, MON } from '../chartKit'
 import { MIX, colorOf } from '../../exposure'
 import { CardChip } from '../../cardColors'
 import { useGroupColor } from '../../groupColors'
-import { T, fmt } from '../../theme'
-import { AdminHeader, dangerBtn, smallBtn, btn, Card, Field, input, label, Modal } from '../ui'
+import { F, T, fmt } from '../../theme'
+import { AdminHeader, dangerBtn, smallBtn, btn, Card, Field, input, label, Modal, LoadState } from '../ui'
 
 type GoalDraft = {
   id?: number; name: string; amount: string; year: string; kind: GoalKind; kindTouched: boolean; month: string
@@ -91,7 +91,7 @@ export default function PortfolioPlanTool() {
     Promise.all([getCategories(), getSubcategories()]).then(([c, sb]) => { setCats(c.filter(x => x.status !== 'archived')); setSubs(sb) }).catch(() => {})
   }, [needCats, cats.length])
 
-  if (!plan) return <div style={{ color: msg?.error ? T.negative : T.muted }}>{msg?.text ?? 'Loading…'}</div>
+  if (!plan) return <LoadState kind="panel" error={msg?.error ? msg.text : null} />
 
   const mixSum = MIX.reduce((s, e) => s + (Number(mixT[e]) || 0), 0)
   const sum = Object.values(targets).reduce((s, v) => s + (Number(v) || 0), 0)
@@ -119,17 +119,17 @@ export default function PortfolioPlanTool() {
     await run(goal.id ? updateGoal(goal.id, body) : addGoal(body), 'Goal saved')
     setGoal(null)
   }
-  const cell: React.CSSProperties = { padding: '8px 10px', fontSize: 13 }
+  const cell: React.CSSProperties = { padding: '8px 10px', fontSize: F.sm }
   const num = { ...input, width: 80, textAlign: 'right' as const }
 
   return (
     <div>
       <AdminHeader title="Goals & targets" hint="Goals, target allocation and the return assumptions behind the Portfolio dashboard. The emergency fund is kept out of goal money." />
-      {msg && <div style={{ fontSize: 12.5, marginBottom: 12, color: msg.error ? T.negative : T.positive }}>{msg.text}</div>}
+      {msg && <div style={{ fontSize: F.sm, marginBottom: 12, color: msg.error ? T.negative : T.positive }}>{msg.text}</div>}
 
       <Card style={{ padding: 0, overflow: 'hidden', marginBottom: 18 }}>
         <div style={{ display: 'flex', alignItems: 'center', padding: '12px 16px' }}>
-          <div style={{ flex: 1, fontWeight: 700, fontSize: 14 }}>Goals &amp; yearly expenses <span style={{ color: T.muted, fontWeight: 400 }}>· amounts in the year they are needed</span></div>
+          <div style={{ flex: 1, fontWeight: 700, fontSize: F.md }}>Goals &amp; yearly expenses <span style={{ color: T.muted, fontWeight: 400 }}>· amounts in the year they are needed</span></div>
           <button style={smallBtn} onClick={() => {
             const allClosed = SECTIONS.every(s => closed[s.kind])
             const next = Object.fromEntries(SECTIONS.map(s => [s.kind, !allClosed]))
@@ -159,16 +159,16 @@ export default function PortfolioPlanTool() {
                 <button style={smallBtn} onClick={() => setGoal(blankDraft(sec.kind))}>+ Add</button>
               </div>
               {!isClosed && rows.map(g => (
-                <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '9px 16px', borderTop: `1px solid ${T.hairline}`, fontSize: 13, flexWrap: 'wrap' }}>
+                <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '9px 16px', borderTop: `1px solid ${T.hairline}`, fontSize: F.sm, flexWrap: 'wrap' }}>
                   <span style={{ flex: 1, minWidth: 140, fontWeight: 600 }}>{g.name}</span>
-                  {g.kind !== 'recurring' && <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 10, color: urgency(g.target_year), background: `${urgency(g.target_year)}22` }}>in {Math.max(0, g.target_year - new Date().getFullYear())} yrs</span>}
+                  {g.kind !== 'recurring' && <span style={{ fontSize: F.xs, fontWeight: 600, padding: '2px 9px', borderRadius: 10, color: urgency(g.target_year), background: `${urgency(g.target_year)}22` }}>in {Math.max(0, g.target_year - new Date().getFullYear())} yrs</span>}
                   <span style={{ color: T.muted }}>{when(g)}</span>
                   <span style={{ width: 90, textAlign: 'right' }}>{fmt(g.target_amount)}</span>
                   <button style={smallBtn} onClick={() => setGoal(toDraft(g))}>Edit</button>
                   <button style={dangerBtn} onClick={() => run(deleteGoal(g.id), 'Removed')}>Delete</button>
                 </div>
               ))}
-              {!isClosed && !rows.length && <div style={{ padding: '4px 16px 10px', color: T.muted, fontSize: 12.5 }}>None yet.</div>}
+              {!isClosed && !rows.length && <div style={{ padding: '4px 16px 10px', color: T.muted, fontSize: F.sm }}>None yet.</div>}
             </div>
           )
         })}
@@ -176,7 +176,7 @@ export default function PortfolioPlanTool() {
 
       <Card style={{ marginBottom: 18 }}>
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: 10 }}>
-          <div style={{ flex: 1, fontWeight: 700, fontSize: 14 }}>Target mix <span style={{ color: Math.abs(mixSum - 100) > 0.5 ? T.negative : T.muted, fontWeight: 400 }}>· Equity / Gold / Debt · {mixSum}% of 100%</span></div>
+          <div style={{ flex: 1, fontWeight: 700, fontSize: F.md }}>Target mix <span style={{ color: Math.abs(mixSum - 100) > 0.5 ? T.negative : T.muted, fontWeight: 400 }}>· Equity / Gold / Debt · {mixSum}% of 100%</span></div>
           <button style={{ ...btn(true), opacity: Math.abs(mixSum - 100) > 0.5 ? 0.5 : 1 }} disabled={Math.abs(mixSum - 100) > 0.5} onClick={saveMix}>Save</button>
         </div>
         <table style={{ borderCollapse: 'collapse', width: '100%' }}>
@@ -191,21 +191,21 @@ export default function PortfolioPlanTool() {
             ))}
           </tbody>
         </table>
-        <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', marginTop: 14, fontSize: 13 }}>
+        <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', marginTop: 14, fontSize: F.sm }}>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span>Reach this mix within</span><input style={num} type="number" value={reachYears} onChange={e => setReachYears(e.target.value)} /><span>years</span></label>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span>Forecast for</span><input style={num} type="number" value={mixYears} onChange={e => setMixYears(e.target.value)} /><span>years</span></label>
         </div>
-        <p style={{ color: T.muted, fontSize: 12, marginTop: 10 }}>Drives the Asset Mix tab: it shows how to re-split your monthly SIPs (nothing is sold) to reach this mix, and when. A longer window means a gentler change.</p>
+        <p style={{ color: T.muted, fontSize: F.sm, marginTop: 10 }}>Drives the Asset Mix tab: it shows how to re-split your monthly SIPs (nothing is sold) to reach this mix, and when. A longer window means a gentler change.</p>
       </Card>
 
       <Card style={{ marginBottom: 18 }}>
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: 10 }}>
-          <div style={{ flex: 1, fontWeight: 700, fontSize: 14 }}>Target allocation <span style={{ color: Math.abs(sum - 100) > 0.5 ? T.negative : T.muted, fontWeight: 400 }}>· {sum}% of 100%</span></div>
+          <div style={{ flex: 1, fontWeight: 700, fontSize: F.md }}>Target allocation <span style={{ color: Math.abs(sum - 100) > 0.5 ? T.negative : T.muted, fontWeight: 400 }}>· {sum}% of 100%</span></div>
           <button style={btn(true)} onClick={saveTargets}>Save</button>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 10 }}>
           {plan.groups.map(g => (
-            <label key={g} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+            <label key={g} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: F.sm }}>
               <span style={{ flex: 1, display: 'inline-flex', alignItems: 'center' }}><CardChip color={groupColor(g)} name={g} size={18} />{g}</span>
               <input style={num} type="number" value={targets[g] ?? ''} onChange={e => setTargets({ ...targets, [g]: e.target.value })} />%
             </label>
@@ -215,7 +215,7 @@ export default function PortfolioPlanTool() {
 
       <Card>
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: 10 }}>
-          <div style={{ flex: 1, fontWeight: 700, fontSize: 14 }}>Return assumptions <span style={{ color: T.muted, fontWeight: 400 }}>· yearly %</span></div>
+          <div style={{ flex: 1, fontWeight: 700, fontSize: F.md }}>Return assumptions <span style={{ color: T.muted, fontWeight: 400 }}>· yearly %</span></div>
           <button style={btn(true)} onClick={saveAssumptions}>Save</button>
         </div>
         <table style={{ borderCollapse: 'collapse', width: '100%' }}>
@@ -230,10 +230,10 @@ export default function PortfolioPlanTool() {
             ))}
           </tbody>
         </table>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, marginTop: 14 }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: F.sm, marginTop: 14 }}>
           <span>SIPs rise every year by</span><input style={num} type="number" value={stepup} onChange={e => setStepup(e.target.value)} />%
         </label>
-        <p style={{ color: T.muted, fontSize: 12, marginTop: 10 }}>Volatility is how far a year can swing from the expected return. Higher volatility widens the shaded range.</p>
+        <p style={{ color: T.muted, fontSize: F.sm, marginTop: 10 }}>Volatility is how far a year can swing from the expected return. Higher volatility widens the shaded range.</p>
       </Card>
 
       {goal && (() => {
@@ -250,10 +250,10 @@ export default function PortfolioPlanTool() {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
                 {KINDS.map(k => (
                   <button key={k.id} onClick={() => setGoal({ ...goal, kind: k.id, kindTouched: true })} aria-pressed={goal.kind === k.id} title={k.hint}
-                    style={{ ...btn(goal.kind === k.id), padding: '7px 6px', fontSize: 12.5, borderColor: goal.kind === k.id ? KIND_COLOR[k.id] : undefined }}>{k.label}</button>
+                    style={{ ...btn(goal.kind === k.id), padding: '7px 6px', fontSize: F.sm, borderColor: goal.kind === k.id ? KIND_COLOR[k.id] : undefined }}>{k.label}</button>
                 ))}
               </div>
-              <div style={{ fontSize: 11.5, color: T.muted, marginTop: 5 }}>
+              <div style={{ fontSize: F.sm, color: T.muted, marginTop: 5 }}>
                 {KINDS.find(k => k.id === goal.kind)?.hint}{!goal.kindTouched && !rec ? ' · set from the amount (₹5L or more is large) until you pick one' : ''}
               </div>
             </Field>
@@ -290,7 +290,7 @@ export default function PortfolioPlanTool() {
                   </select>
                 </Field>
               </div>
-              <div style={{ fontSize: 11.5, color: T.muted, marginTop: -4, marginBottom: 8 }}>Linked expenses are compared with the plan on the Goals &amp; Forecast tab.</div>
+              <div style={{ fontSize: F.sm, color: T.muted, marginTop: -4, marginBottom: 8 }}>Linked expenses are compared with the plan on the Goals &amp; Forecast tab.</div>
             </>}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
               <button style={btn()} onClick={() => setGoal(null)}>Cancel</button>

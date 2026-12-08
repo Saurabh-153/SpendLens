@@ -10,6 +10,8 @@ erDiagram
     mf_sources ||--o{ mf_fund_months : "source_id"
     mf_fund_months ||--o{ mf_holdings : "portfolio that month"
     mf_reports }o--o{ mf_fund_months : "cross-checked by scheme_key + month"
+    telegram_inbox }o--o| expenses : "became"
+    categories ||--o{ telegram_keywords : "learned words"
     holdings }o--o{ mf_fund_months : "matched by AMFI code or name"
     categories ||--o{ expenses : "has"
     reminder_categories ||--o{ reminders : "groups"
@@ -578,6 +580,27 @@ erDiagram
         text imported_at
         blob pdf "the report itself, shown in MF Analysis"
     }
+    telegram_inbox {
+        int id PK
+        int user_id
+        bigint update_id "Telegram's id for the update; unique"
+        text kind "message / callback (a button tap)"
+        bigint chat_id
+        bigint message_id
+        text sent_at "local time the message was sent"
+        text text
+        text status "pending / added / needs_category / failed / undone / done"
+        int expense_id "the expense it became"
+        text error
+        text created_at
+    }
+    telegram_keywords {
+        int id PK
+        int user_id
+        text keyword "unique per user"
+        int category_id FK
+        int subcategory_id FK
+    }
 ```
 
 ![Data model](data-model.jpg)
@@ -599,4 +622,5 @@ Notes on the model:
 - **Users and access.** `users` holds the people who can sign in (bcrypt `password_hash`, `role` admin / user, `is_active`). A sign-in is an `auth_sessions` row keyed by the sha256 of the `sl_session` cookie, so the database never holds a usable token; it lasts 30 days and is deleted on sign-out, on an admin password reset or deactivation, and (except for the session that made the change) on a password change. `module_grants` has one row per module a user has (expense, holdings, ledger, cards; admins have all of them without rows); `access_requests` is the queue a user raises for a locked module and an admin approves or rejects (approving adds the grant in the same transaction). The first admin is created on first start as `users.id = 1`, who owns all data from before multi-user support.
 - **`user_id` and scoping.** Every user-owned table carries `user_id` (shown in the diagram). Routes never filter by it themselves: `spendlens/db/scope.py` adds `user_id = <signed-in user>` to every ORM SELECT / UPDATE / DELETE on those tables and stamps it on every new row, so a route cannot reach another user's data by forgetting a filter or guessing an id. Raw SQL is not covered: `cards.py` writes `user_id = :uid` itself. Child tables without a `user_id` (`category_targets`, `tracker_days`, `tracker_cost_links`, `reminder_overrides`, `holding_snapshots`, `price_history`, `card_statements`, `card_txns`, `card_perks`) are only reached through a parent the user owns. Unique keys that used to be global are per user (`(user_id, from_month)` on `budget_history`, `(user_id, key)` on `portfolio_plan`, holding group names per user). `tests/test_isolation.py` checks that one user can't see another's rows. `app_prefs` is a key/value store whose keys carry the user id (`holding_columns:<id>`; user 1 keeps the plain `holding_columns`).
 - **MF Analysis.** Filled by `spendlens/import_mf.py` from the validated JSON that `/mf-factsheets` writes; the factsheets themselves are not kept. `mf_sources` is one imported file for one month (factsheet or portfolio disclosure) with its `sha256`, which is what `--delete-imported` checks before deleting a source file. `mf_fund_months` is one fund in one month exactly as the factsheet printed it (AUM, TER, risk ratios, returns vs benchmark, cap mix, cash, debt metrics, managers with their start dates): a figure that isn't printed stays NULL, never guessed. Its identity across months is `scheme_key` (normalised scheme name + plan, so several folios of one fund are one fund), unique per user and month; re-importing a file replaces what it imported. `mf_holdings` is that fund's portfolio that month (a portfolio disclosure, imported after the factsheet, replaces the factsheet's top-10 list with the full holdings and share counts). `mf_reports` keeps Morningstar fund reports to cross-check the AMC's figures, with the parsed `data` (JSON) and the PDF itself (`pdf`, loaded only when the report is opened). Scorecard, buying trend, overlap and anomalies are computed on read (`spendlens/mf.py`), not stored.
+- **Telegram bot.** `telegram_inbox` is every message (and button tap) the expense bot received from the one allowed Telegram account (`spendlens/telegram_bot.py`). `update_id` is unique, so a message that arrives twice (a restart, or once from Telegram and once from the Apps Script safety net) is stored once; the row is saved before Telegram is told to forget the message, and the expense is written in the same transaction that sets `status = 'added'` and `expense_id`, so nothing is lost or added twice. The expense's date comes from `sent_at`, not from when it was processed. `expense_id` is not a foreign key: the expense may later be deleted in the app. `telegram_keywords` is the first word of a note mapped to the category (and sub-category) picked for it, and is checked before category names and the `subcategory_rules`. Rows belong to user 1 (the bot is admin-only). The image below predates these two tables.
 - A legacy `settings` table (not in the diagram) exists only so old databases can be migrated into `budget_history`; it is keyed on `user_id`. The unused tables `rebalance_targets` and `price_alerts` were dropped by migration 2; nothing ever read them. (An unrelated, unused early `users` table went with them; today's `users` table comes from Alembic revision `f7b9d2e5a0c4`.)

@@ -12,7 +12,7 @@ from functools import lru_cache
 from typing import Optional
 
 import holidays
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy import func
@@ -21,6 +21,7 @@ from db.engine import get_session
 from db.scope import user_of
 from db.models import (Card, Category, Expense, Holding, Reminder, ReminderCategory, ReminderOverride, ReminderSettings, Subcategory,
                        Tracker, Vacation)
+from ._common import ISO_DATE, bad as _bad
 from .expense_routes import parse_month
 
 router = APIRouter(prefix="/spendlens/api", tags=["reminders"])
@@ -30,10 +31,6 @@ HEX_COLOR = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 CLOCK = re.compile(r"^(\d{1,2}):([0-5]\d)$")
 SUGGEST_WINDOW = 8
 SUGGEST_MIN_MONTHS = 5
-
-
-def _bad(detail, code=400):
-    raise HTTPException(status_code=code, detail=detail)
 
 
 def _clean_name(value, what="Name"):
@@ -302,7 +299,6 @@ def set_reminder_sip_visibility(holding_id: int, data: SipVisibility, session=De
 
 # ---------------------------------------------------------------- holidays and vacations
 
-ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 VACATION_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 VACATION_MAX_DAYS = 366
 HOLIDAY_COUNTRIES = (("IN", holidays.India), ("US", holidays.UnitedStates))

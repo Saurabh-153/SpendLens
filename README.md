@@ -26,6 +26,7 @@ ExpenseTrack/
 ├── DATA_MODEL.md                tables, relationships and modelling notes
 ├── ROADMAP.md, CREDIT_CARDS.md  product roadmap; the credit-card module
 ├── plan/                        forecasting / ML, scale, monetization, Telegram bot and agent plans
+├── relay/apps-script/           optional Google Apps Script safety net for the Telegram bot
 ├── package.json                 pnpm workspace scripts (dev, build, typecheck, test, check)
 ├── pnpm-workspace.yaml          workspace + esbuild build-script allowance
 ├── alembic.ini, alembic/        schema migrations (see "Tests and migrations" below)
@@ -639,6 +640,31 @@ inline) and *Parameters* (what each metric means and what good looks like).
 
 Click a cell, then just type an amount (Enter saves, Tab saves and moves right, Esc cancels). Enter on a selected cell opens the detail editor (sub-category, note, several lines); Del clears a single-entry cell; arrow keys move the selection; **N** opens *Add expense*; **[** and **]** change the month. The add dialog remembers your last category and sub-category.
 
+## Expenses from Telegram
+
+Send your bot a message like `450 swiggy dinner` and it is added to the Expense sheet. It works when SpendLens is off: the message waits and is added on the next start, **on the day you sent it**.
+
+**What to send.** The amount, then what it was: `450 swiggy dinner`, `1,250.50 petrol`, `2k school fees`. Add `#yesterday` or `#dd/mm` (`300 milk #05/11`) for another day. Commands: `/today`, `/month`, `/undo`, `/help`.
+
+**How the category is chosen**, in this order:
+1. A word you taught it earlier (see *Change* below).
+2. A category named at the start (`groceries`, `milk`, `transport`; the first letters are enough: `groc`).
+3. Your sub-category note rules (Admin › Categories), when exactly one category matches best. `netflix` is Utilities › OTT; `swiggy` is a rule under both Groceries and Eat Out, so it is not decided here.
+4. Optional AI (Google Gemini, free tier), only if `GEMINI_API_KEY` is set. It is sent the note text and your category names, nothing else. On Google's free tier that content may be used to improve their products; leave the key out if you'd rather it wasn't.
+5. Otherwise the bot asks: it shows your categories as buttons, then that category's sub-categories. Nothing is added until you pick.
+
+Every "Added" reply has **Change category** and **Undo** buttons. A pick or a change is remembered for the note's first word, so the same word is placed without asking next time. Messages still waiting, and ones that couldn't be read, are also listed in **Admin › Telegram**.
+
+**While SpendLens is off.** Telegram holds a bot's messages for 24 hours and SpendLens collects them when it starts. For longer gaps there is an optional safety net, a small Google Apps Script (`relay/apps-script/Code.gs`): SpendLens says hello to it every 30 minutes, and only when it has heard nothing for 12 hours does it copy the waiting messages into a Google Sheet in your own account, where they wait until SpendLens starts. Buttons (and the "Added" confirmation) appear once SpendLens is running.
+
+**Set up (once).** Settings go in `.env.local` in the project root, one `NAME=value` per line; restart SpendLens after changing it.
+1. In Telegram, open **@BotFather**, send `/newbot`, choose a name and a username ending in `bot`. Put the token it gives you in `.env.local` as `TELEGRAM_BOT_TOKEN=...`. Treat it like a password.
+2. Start SpendLens and send your bot any message. It replies with a line like `TELEGRAM_USER_ID=123456789`. Add that line to `.env.local` and restart. Only this Telegram account can use the bot; everyone else is ignored. Its expenses go to the admin account.
+3. Optional safety net: create a new Google Sheet, **Extensions › Apps Script**, paste `relay/apps-script/Code.gs`, and follow the three steps at the top of that file (script properties, hourly trigger, deploy as web app). Add `TELEGRAM_RELAY_URL=<the web app URL>` and `TELEGRAM_RELAY_SECRET=<the same secret>` to `.env.local`.
+4. Optional AI: create a free key at aistudio.google.com and add `GEMINI_API_KEY=...` (`GEMINI_MODEL` overrides the default `gemini-3.1-flash-lite`).
+
+Admin › Telegram shows whether each of these is connected. Nothing is fetched while the database is read-only (PostgreSQL down); messages wait.
+
 ## Spending dashboard (on the Expense page)
 
 - **Spent** – spend against the budget cap, with a marker for where you should be today and an on-pace / ahead / under chip. Cashback is shown in the sub-line.
@@ -694,7 +720,7 @@ When an older database is upgraded, the app first copies it next to the original
 - **Portfolio KPIs and goals** (Holdings › Holdings & Returns and Goals & Forecast). KPIs come from `GET /portfolio/kpis` (`spendlens/portfolio.py`): net worth, gain, XIRR, yearly investing, emergency cover (months of average spend), allocation versus target by group with the amount to add or trim, concentration, sector split, fixed-income yield, best and worst holdings. A value snapshot is stored daily in `portfolio_snapshots` when the app is opened; the 30-day change, history curve and XIRR build from those (XIRR needs 60 days). Goals (`portfolio_goals`), target allocation and return assumptions (`portfolio_plan`) are edited in Admin → Goals & targets. The goal projection is a Monte Carlo simulation, not a trained model: each group grows at its own return and volatility, current SIPs continue and step up yearly, goals are paid out in their year, and the P10/P50/P90 range and per-goal funding odds come from 1,500 paths (plus a lower-returns case). The emergency fund is excluded from goal money.
 - **Daily prices** (`spendlens/prices.py`, Admin → Prices). Holdings with *Auto* ticked are updated by a background thread that checks every 15 minutes and runs after 19:00 and 22:30 on weekdays, and straight after start-up if a run was missed (so the app only needs to be open at some point). Equity: NSE symbol in `holdings.ticker`, last close and 52-week high/low from Yahoo Finance's chart endpoint (unofficial, no key). Mutual funds: AMFI scheme code and `units`, value = units × NAV from AMFI's `NAVAll.txt`; MFs stay one line (qty 1, cmp = value) and SIPs buy units at that day's NAV. *Auto-map* suggests symbols (kept only if the live price is within 35% of the stored one) and Direct-Growth scheme codes; *= value → units* fixes the units from today's value. A failed source leaves the old value and shows the reason; every run is logged in `price_runs`, daily prices in `price_history`, and a portfolio snapshot is saved after each run. Gold and fixed-return holdings are not fetched.
 - **Ledger** (`spendlens/equity.py`, `equity_import.py`, `dividend_agent.py`; Ledger page). Broker files are imported from a folder, not through the UI: put Zerodha Console files in one sub-folder per demat account (`tradebook/SK`, `tradebook/SS`; the folder name is the account label) — equity tradebooks (one per financial year), dividend statements (keep the file name, it carries the period) and the holdings statement — stop the backend, and run `python spendlens\import_broker.py tradebook` (`--events actions.json` also adds corporate actions; `--email` picks the user). Re-running is safe (stored trades are skipped, a statement replaces its period), so new files can be added and the command run again. Everything is stored in the database, so the files can be deleted. Trades are replayed with corporate actions into FIFO lots: splits come from Yahoo on Refresh, a few Yahoo misses are built in (Bajaj Finance's 2025 bonus, the Aarti Pharmalabs demerger), and account-specific ones (IPO allotments, buyback tenders, transfers) are added on the Corporate actions tab, usually from an Audit issue's *Fix…* button. The Audit tab checks the share count on every dividend-statement ex-date and on the holdings statement; shares with no known cost are left out of XIRR. Dividend statements are the record of what was paid; after their last day Refresh fills dividends from Yahoo (whose amounts are split-adjusted, so they are multiplied back) for the shares held the day before each ex-date, from 2023. XIRR uses buys out, sales / buybacks / dividends in and today's value; brokerage isn't in the tradebook. The `transactions` table stays for SIP flows, which the Holdings XIRR KPI uses; the old manual-entry Ledger screen is gone.
-- Holdings of type MF / FD / PF are entered as invested + present value (stored as quantity 1 × amounts); EQ / GOLD / CASH use quantity × price.
+- Holdings of type MF / FD / PF are entered as invested + present value (stored as quantity 1 × amounts). The radio buttons choose whether you type the new present value or the profit since the saved value (since invested for a new holding); the other is calculated. EQ / GOLD / CASH use quantity × price; for GOLD, invested = quantity × average buy price, and you type either the total present value or the profit (present value − invested). If automatic pricing is on, the next refresh replaces the value.
 - Data lives in PostgreSQL when `DATABASE_URL` is set (with `spendlens/spendlens_v2.db` as its verified copy), otherwise in `spendlens/spendlens_v2.db` alone; back up the main one.
 
 **Reward schemes.** A card's *scheme* (Edit) decides how rewards are worked out. *Amazon Pay ICICI*, *ICICI

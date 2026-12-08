@@ -1,25 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import CardAdviceCard from './CardAdvice'
 import { getCardsOverview, saveCardOrder, type CardsOverview, type OverviewCard } from '../api'
-import { T, fmt, fmtFull } from '../theme'
-import { Card, label } from './ui'
+import { monthYear, weekdayDate as dayLabel } from '../dates'
+import { F, T, fmt, fmtFull, pct1 } from '../theme'
+import { Card, capsHead as th, cardTitle, label, LoadState } from './ui'
 import { cardColor } from '../cardColors'
 import CreditCardFace, { cq } from './CreditCardFace'
 import KpiSection, { LineItem } from './KpiSection'
 
 const GAP = 2
 
-const monthYear = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }) : '—')
-const dayLabel = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
-const pct1 = (n: number) => `${n.toFixed(1)}%`
-const th = { color: T.muted, fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0.6 } as const
-
-const title = (t: string, right?: string) => (
-  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 14 }}>
-    <span style={{ ...label, fontSize: 12.5, letterSpacing: 0.8 }}>{t}</span>
-    {right && <span style={{ ...label, fontSize: 10.5, textTransform: 'none' }}>{right}</span>}
-  </div>
-)
 
 /** How long ago a card was last used, in words; a card untouched for a quarter is called retired. */
 function idle(through: string | null, today: string) {
@@ -53,7 +43,7 @@ export default function CardsOverviewPage({ onPick }: { onPick: (id: number) => 
     saveCardOrder(ids).catch(e => { setError(e.message); load() })
   }
 
-  if (!d) return <div style={{ color: error ? T.negative : T.muted, padding: '8px 0' }}>{error || 'Loading…'}</div>
+  if (!d) return <LoadState kind="panel" error={error} />
   const color = (id: number) => cardColor(d.cards.find(c => c.id === id)?.color)
   const totalCost = d.totals.fees
   const maxFy = Math.max(...d.years.map(y => y.total), 1)
@@ -81,8 +71,8 @@ export default function CardsOverviewPage({ onPick }: { onPick: (id: number) => 
         ].map(k => (
           <Card key={k.name} style={{ padding: '14px 18px' }}>
             <div style={label}>{k.name}</div>
-            <div style={{ fontFamily: 'var(--font-display, inherit)', fontSize: 24, fontWeight: 700, margin: '4px 0 2px' }}>{k.value}</div>
-            <div style={{ fontSize: 12, color: T.muted }}>{k.sub}</div>
+            <div style={{ fontFamily: 'var(--font-display, inherit)', fontSize: F.xl, fontWeight: 700, margin: '4px 0 2px' }}>{k.value}</div>
+            <div style={{ fontSize: F.sm, color: T.muted }}>{k.sub}</div>
           </Card>
         ))}
       </div>
@@ -90,7 +80,7 @@ export default function CardsOverviewPage({ onPick }: { onPick: (id: number) => 
       </div>
 
       {/* Each card */}
-      {error && <div style={{ color: T.negative, fontSize: 12.5, marginBottom: 10 }}>Could not save the card order: {error}</div>}
+      {error && <div style={{ color: T.negative, fontSize: F.sm, marginBottom: 10 }}>Could not save the card order: {error}</div>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 16, marginBottom: 16 }}>
         {d.cards.map(c => (
           <div key={c.id} draggable title="Drag to reorder"
@@ -107,12 +97,12 @@ export default function CardsOverviewPage({ onPick }: { onPick: (id: number) => 
 
       {/* Spend by financial year, split by card */}
       <Card style={{ padding: 20, marginBottom: 16 }}>
-        {title('Spend by financial year', 'net of refunds')}
-        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginBottom: 12, fontSize: 11.5, color: T.muted }}>
+        {cardTitle('Spend by financial year', 'net of refunds')}
+        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginBottom: 12, fontSize: F.sm, color: T.muted }}>
           {d.cards.map(c => <span key={c.id} style={{ opacity: c.status === 'closed' ? 0.5 : 1 }}><i style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: cardColor(c.color), marginRight: 7 }} />{c.name}{c.status === 'closed' ? ' (closed)' : ''}</span>)}
         </div>
         {d.years.map(y => (
-          <div key={y.fy} style={{ display: 'grid', gridTemplateColumns: '64px 1fr 84px', gap: 12, alignItems: 'center', padding: '5px 0', fontSize: 12.5 }}>
+          <div key={y.fy} style={{ display: 'grid', gridTemplateColumns: '64px 1fr 84px', gap: 12, alignItems: 'center', padding: '5px 0', fontSize: F.sm }}>
             <span>{y.fy}</span>
             <div style={{ display: 'flex', height: 12, gap: GAP, width: `${(y.total / maxFy) * 100}%`, minWidth: 6 }}>
               {d.cards.filter(c => (y.by_card[String(c.id)] ?? 0) > 0).map(c => (
@@ -123,7 +113,7 @@ export default function CardsOverviewPage({ onPick }: { onPick: (id: number) => 
             <span style={{ textAlign: 'right' }}>{fmt(y.total)}</span>
           </div>
         ))}
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, marginTop: 14 }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: F.sm, marginTop: 14 }}>
           <thead>
             <tr style={th}>
               <th style={{ textAlign: 'left', padding: '4px 0' }}>Year</th>
@@ -150,29 +140,29 @@ export default function CardsOverviewPage({ onPick }: { onPick: (id: number) => 
 
       {/* When to pay, every bill in one place */}
       <Card style={{ padding: 20, marginBottom: 16 }}>
-        {title('When to pay', 'one line per bill; cards on the same bill are paid together')}
-        {d.pay.length === 0 && <div style={{ fontSize: 12.5, color: T.muted }}>No billing cycle is known yet. Open a card and confirm its cycle.</div>}
+        {cardTitle('When to pay', 'one line per bill; cards on the same bill are paid together')}
+        {d.pay.length === 0 && <div style={{ fontSize: F.sm, color: T.muted }}>No billing cycle is known yet. Open a card and confirm its cycle.</div>}
         {d.pay.map(p => (
           <div key={p.card_id} style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 12, padding: '9px 0', borderTop: `1px solid ${T.hairline}`, alignItems: 'baseline' }}>
             <div>
-              <div style={{ fontSize: 14, fontWeight: 600 }}>{p.cards.join(' + ')}</div>
-              <div style={{ fontSize: 11.5, color: T.muted }}>
+              <div style={{ fontSize: F.md, fontWeight: 600 }}>{p.cards.join(' + ')}</div>
+              <div style={{ fontSize: F.sm, color: T.muted }}>
                 {p.issued ? 'issued' : 'next'} statement {dayLabel(p.statement)} · due {dayLabel(p.due)}
                 {!p.verified && <span style={{ color: T.warn }}> · cycle assumed</span>}
                 {p.stale && <span style={{ color: T.warn }}> · data is old</span>}
               </div>
             </div>
             <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: 15, fontWeight: 700 }}>Pay {p.issued ? `${fmtFull(p.expected)} on ` : ''}{dayLabel(p.pay_on)}</div>
+              <div style={{ fontSize: F.md, fontWeight: 700 }}>Pay {p.issued ? `${fmtFull(p.expected)} on ` : ''}{dayLabel(p.pay_on)}</div>
               <span style={{
-                display: 'inline-block', marginTop: 4, fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 999,
+                display: 'inline-block', marginTop: 4, fontSize: F.xs, fontWeight: 600, padding: '2px 9px', borderRadius: 999,
                 color: p.days_to_pay >= 0 && p.days_to_pay > 7 ? T.muted : T.warn,
                 background: `color-mix(in srgb, ${p.days_to_pay >= 0 && p.days_to_pay > 7 ? T.muted : T.warn} 16%, transparent)`,
               }}>{p.days_to_pay >= 0 ? `in ${p.days_to_pay} days` : 'date passed'}</span>
             </div>
           </div>
         ))}
-        <div style={{ fontSize: 11.5, color: T.muted, marginTop: 10 }}>
+        <div style={{ fontSize: F.sm, color: T.muted, marginTop: 10 }}>
           The best day is the due date less a safety margin, never a weekend. Paying early gives away free credit;
           paying late costs a fee plus interest on the whole cycle.
         </div>

@@ -1,7 +1,7 @@
 // Shared pieces for the hand-drawn SVG charts on the Goals & Forecast tab: axis ticks, label spreading, a width hook,
 // toggle chips, stat tiles and the hover card.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { T } from '../theme'
+import { F, T } from '../theme'
 import { label } from './ui'
 
 export const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -48,7 +48,7 @@ export function useWidth() {
 export function Chip({ on, onClick, children, disabled, title }: { on: boolean; onClick: () => void; children: ReactNode; disabled?: boolean; title?: string }) {
   return (
     <button onClick={onClick} aria-pressed={on} disabled={disabled} title={title} style={{
-      border: 'none', background: on ? T.surface : 'none', color: on ? T.text : T.muted, font: 'inherit', fontSize: 11.5,
+      border: 'none', background: on ? T.surface : 'none', color: on ? T.text : T.muted, font: 'inherit', fontSize: F.sm,
       fontWeight: 600, padding: '4px 10px', borderRadius: 6, cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.4 : 1,
       boxShadow: on ? '0 1px 2px rgba(0,0,0,0.15)' : 'none',
     }}>{children}</button>
@@ -59,7 +59,7 @@ export const chipGroup: CSSProperties = { display: 'flex', gap: 3, background: T
 export function CardHead({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
-      <span style={{ ...label, fontSize: 12.5, letterSpacing: 0.8 }}>
+      <span style={{ ...label, fontSize: F.sm, letterSpacing: 0.8 }}>
         {title}{sub && <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 500, marginLeft: 8 }}>{sub}</span>}
       </span>
       {children}
@@ -71,9 +71,9 @@ export function Stat({ l, v, s, color, children }: { l: string; v?: ReactNode; s
   return (
     <div style={{ minWidth: 0 }}>
       <div style={label}>{l}</div>
-      {v != null && <div style={{ fontSize: 18, fontWeight: 700, marginTop: 3, color: color ?? T.text, fontVariantNumeric: 'tabular-nums' }}>{v}</div>}
+      {v != null && <div style={{ fontSize: F.lg, fontWeight: 700, marginTop: 3, color: color ?? T.text, fontVariantNumeric: 'tabular-nums' }}>{v}</div>}
       {children}
-      {s && <div style={{ fontSize: 11.5, color: T.muted, marginTop: 2 }}>{s}</div>}
+      {s && <div style={{ fontSize: F.sm, color: T.muted, marginTop: 2 }}>{s}</div>}
     </div>
   )
 }
@@ -85,7 +85,7 @@ export function Tip({ x, w, top, children }: { x: number; w: number; top: number
   return (
     <div style={{
       position: 'absolute', left: x, top, transform: flip ? 'translateX(calc(-100% - 14px))' : 'translateX(14px)', pointerEvents: 'none',
-      background: T.surface, border: `1px solid ${T.border}`, borderRadius: 8, padding: '8px 11px', fontSize: 12, minWidth: 170,
+      background: T.surface, border: `1px solid ${T.border}`, borderRadius: 8, padding: '8px 11px', fontSize: F.sm, minWidth: 170,
       boxShadow: '0 6px 20px rgba(0,0,0,0.2)', display: 'grid', gap: 3, zIndex: 2,
     }}>{children}</div>
   )
@@ -97,14 +97,14 @@ export function TipRow({ l, v, color, bold }: { l: ReactNode; v: ReactNode; colo
     </div>
   )
 }
-export const legend: CSSProperties = { display: 'flex', gap: 16, fontSize: 11.5, color: T.muted, marginTop: 8, flexWrap: 'wrap' }
+export const legend: CSSProperties = { display: 'flex', gap: 16, fontSize: F.sm, color: T.muted, marginTop: 8, flexWrap: 'wrap' }
 export const hairCursor = { touchAction: 'pan-y' as const, cursor: 'crosshair' }
 
 /** A small callout line (the "add ₹X a month" hint, the top-up note). */
 export function Callout({ tone, icon, children }: { tone: string; icon: string; children: ReactNode }) {
   return (
-    <div style={{ marginTop: 12, display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 12.5, lineHeight: 1.5, padding: '9px 12px', borderRadius: 8, background: T.surface2 }}>
-      <span style={{ flex: 'none', width: 18, height: 18, borderRadius: '50%', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 11, color: '#fff', background: tone }}>{icon}</span>
+    <div style={{ marginTop: 12, display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: F.sm, lineHeight: 1.5, padding: '9px 12px', borderRadius: 8, background: T.surface2 }}>
+      <span style={{ flex: 'none', width: 18, height: 18, borderRadius: '50%', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: F.xs, color: '#fff', background: tone }}>{icon}</span>
       <span>{children}</span>
     </div>
   )
